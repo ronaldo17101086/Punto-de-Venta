@@ -55,7 +55,7 @@ public class ventas extends JPanel {
     public static JLabel lblSubtotal, lblIVA;
     public static JButton btnFinalizar;
     public JTextField txtBuscadorDirecto;
-
+    private JScrollPane scrollCatalogo;
     private List<ProductoDTO> listaProductos = new ArrayList<>();
     private final int COLUMNAS = 4;
     private final Color COLOR_SELECCION = new Color(232, 244, 253);
@@ -120,7 +120,7 @@ public class ventas extends JPanel {
         wrapperCatalogo.setBackground(bgMain);
         wrapperCatalogo.add(panelCardsContenedor);
 
-        JScrollPane scrollCatalogo = new JScrollPane(wrapperCatalogo);
+        scrollCatalogo = new JScrollPane(wrapperCatalogo);
         scrollCatalogo.setBorder(null);
         scrollCatalogo.getViewport().setBackground(bgMain);
         scrollCatalogo.getVerticalScrollBar().setUnitIncrement(35);
@@ -165,6 +165,118 @@ public class ventas extends JPanel {
             }
         });
 
+        // --- BOTONES PROFESIONALES DE SCROLL LATERAL CON DESLIZAMIENTO CONTINUO ---
+        JButton btnScrollUp = new JButton("▲") {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                if (getModel().isPressed()) {
+                    g2.setColor(new Color(203, 213, 225));
+                } else if (getModel().isRollover()) {
+                    g2.setColor(new Color(226, 232, 240));
+                } else {
+                    g2.setColor(Color.WHITE);
+                }
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        btnScrollUp.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        btnScrollUp.setForeground(new Color(71, 85, 105));
+        btnScrollUp.setPreferredSize(new Dimension(42, 50));
+        btnScrollUp.setFocusPainted(false);
+        btnScrollUp.setBorderPainted(false);
+        btnScrollUp.setContentAreaFilled(false);
+        btnScrollUp.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btnScrollUp.setBorder(BorderFactory.createLineBorder(new Color(203, 213, 225), 1, true));
+
+        JButton btnScrollDown = new JButton("▼") {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                if (getModel().isPressed()) {
+                    g2.setColor(new Color(203, 213, 225));
+                } else if (getModel().isRollover()) {
+                    g2.setColor(new Color(226, 232, 240));
+                } else {
+                    g2.setColor(Color.WHITE);
+                }
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        btnScrollDown.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        btnScrollDown.setForeground(new Color(71, 85, 105));
+        btnScrollDown.setPreferredSize(new Dimension(42, 50));
+        btnScrollDown.setFocusPainted(false);
+        btnScrollDown.setBorderPainted(false);
+        btnScrollDown.setContentAreaFilled(false);
+        btnScrollDown.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btnScrollDown.setBorder(BorderFactory.createLineBorder(new Color(203, 213, 225), 1, true));
+
+        // Velocidad y temporizadores independientes para desplazamiento continuo
+        int scrollStep = 30;
+
+        Timer timerUp = new Timer(25, e -> {
+            JScrollBar bar = scrollCatalogo.getVerticalScrollBar();
+            int newVal = Math.max(bar.getValue() - scrollStep, bar.getMinimum());
+            bar.setValue(newVal);
+        });
+
+        Timer timerDown = new Timer(25, e -> {
+            JScrollBar bar = scrollCatalogo.getVerticalScrollBar();
+            int newVal = Math.min(bar.getValue() + scrollStep, bar.getMaximum());
+            bar.setValue(newVal);
+        });
+
+        btnScrollUp.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mousePressed(java.awt.event.MouseEvent evt) {
+                timerUp.start();
+            }
+
+            @Override
+            public void mouseReleased(java.awt.event.MouseEvent evt) {
+                timerUp.stop();
+            }
+        });
+
+        btnScrollDown.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mousePressed(java.awt.event.MouseEvent evt) {
+                timerDown.start();
+            }
+
+            @Override
+            public void mouseReleased(java.awt.event.MouseEvent evt) {
+                timerDown.stop();
+            }
+        });
+
+        JPanel panelBotonesScroll = new JPanel();
+        panelBotonesScroll.setLayout(new BoxLayout(panelBotonesScroll, BoxLayout.Y_AXIS));
+        panelBotonesScroll.setOpaque(false);
+        panelBotonesScroll.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
+
+        btnScrollUp.setAlignmentX(Component.CENTER_ALIGNMENT);
+        btnScrollDown.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        panelBotonesScroll.add(Box.createVerticalGlue());
+        panelBotonesScroll.add(btnScrollUp);
+        panelBotonesScroll.add(Box.createRigidArea(new Dimension(0, 8)));
+        panelBotonesScroll.add(btnScrollDown);
+        panelBotonesScroll.add(Box.createVerticalGlue());
+
+        // Panel central que agrupa el catálogo con su scroll y los botones laterales profesionales
+        JPanel panelCentroConScroll = new JPanel(new BorderLayout());
+        panelCentroConScroll.setBackground(bgMain);
+        panelCentroConScroll.add(scrollCatalogo, BorderLayout.CENTER);
+        panelCentroConScroll.add(panelBotonesScroll, BorderLayout.EAST);
+
         // --- 2. CABECERA (BUSCADORES) ---
         JPanel panelCabecera = new JPanel(new GridBagLayout());
         panelCabecera.setBackground(white);
@@ -188,7 +300,7 @@ public class ventas extends JPanel {
         txtBuscador.setPreferredSize(new Dimension(280, 42));
         txtBuscador.setFont(new Font("Segoe UI", Font.PLAIN, 14));
 
-        // Botón de Limpieza (X) Mejorado: Más grande, notable y fácil de pulsar
+        // Botón de Limpieza (X) Mejorado
         JButton btnClear = new JButton() {
             @Override
             protected void paintComponent(Graphics g) {
@@ -199,7 +311,6 @@ public class ventas extends JPanel {
                 int x = (getWidth() - size) / 2;
                 int y = (getHeight() - size) / 2;
 
-                // Fondo dinámico al pasar el cursor (Hover) para que se note accesible
                 if (getModel().isRollover()) {
                     g2.setColor(new Color(226, 232, 240));
                     g2.fillRoundRect(x, y, size, size, 8, 8);
@@ -208,9 +319,8 @@ public class ventas extends JPanel {
                     g2.fillRoundRect(x, y, size, size, 8, 8);
                 }
 
-                // La "X" más gruesa, visible y de color oscuro contrastante
                 g2.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                g2.setColor(new Color(71, 85, 105)); // Gris oscuro muy legible
+                g2.setColor(new Color(71, 85, 105));
 
                 int padding = size / 4;
                 g2.drawLine(x + padding, y + padding, x + size - padding, y + size - padding);
@@ -220,7 +330,6 @@ public class ventas extends JPanel {
             }
         };
 
-        // Tamaño ampliado para facilitar el acceso con el dedo o clic (36x36 px)
         btnClear.setPreferredSize(new Dimension(36, 36));
         btnClear.setFocusable(false);
         btnClear.setBorderPainted(false);
@@ -233,7 +342,6 @@ public class ventas extends JPanel {
             txtBuscador.requestFocusInWindow();
         });
 
-        // 3. Integración en el TextField con buen margen interno
         txtBuscador.putClientProperty("JTextField.trailingComponent", btnClear);
         txtBuscador.putClientProperty("JTextField.showClearButton", false);
         txtBuscador.putClientProperty("JComponent.roundRect", true);
@@ -244,7 +352,7 @@ public class ventas extends JPanel {
         Color emeraldBorder = new Color(34, 197, 94);
         Color emeraldText = new Color(21, 128, 61);
 
-        // Buscador Directo por SKU (Proporción equilibrada y elegante)
+        // Buscador Directo por SKU
         txtBuscadorDirecto = new PlaceholderTextField("");
         txtBuscadorDirecto.setPreferredSize(new Dimension(260, 42));
         txtBuscadorDirecto.setFont(new Font("Segoe UI Semibold", Font.PLAIN, 14));
@@ -289,23 +397,32 @@ public class ventas extends JPanel {
         gbc.insets = new Insets(0, 15, 0, 10);
         panelCabecera.add(btnActualizar, gbc);
 
-        // 2. Buscador General (Ocupa el espacio flexible intermedio)
+        // 2. Buscador General
         gbc.gridx = 1;
         gbc.weightx = 1.0;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.insets = new Insets(0, 0, 0, 15);
         panelCabecera.add(txtBuscador, gbc);
 
-        // 3. Buscador Directo por SKU (Tamaño proporcionado a 260px)
+        // 3. Buscador Directo por SKU
         gbc.gridx = 2;
         gbc.weightx = 0.0;
         gbc.fill = GridBagConstraints.NONE;
         gbc.insets = new Insets(0, 0, 0, 15);
         panelCabecera.add(txtBuscadorDirecto, gbc);
 
-        // --- PANEL DERECHO: BOTONES DE ESPERA + MENÚ ---
+        // --- PANEL DERECHO: PRODUCTO RÁPIDO + ESPERA + MENÚ ---
         JPanel panelAccionesDerecha = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         panelAccionesDerecha.setBackground(white);
+
+        // Botón de Producto Rápido con ícono de rayo
+        JButton btnProductoRapidoIcon = new JButton("⚡");
+        btnProductoRapidoIcon.setToolTipText("Producto Rápido");
+        btnProductoRapidoIcon.setPreferredSize(new Dimension(42, 42));
+        btnProductoRapidoIcon.setFont(new Font("Segoe UI Symbol", Font.PLAIN, 15));
+        btnProductoRapidoIcon.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btnProductoRapidoIcon.putClientProperty("JButton.buttonType", "roundRect");
+        btnProductoRapidoIcon.addActionListener(e -> abrirDialogoProductoRapido());
 
         JButton btnPonerEsperaIcon = new JButton("⏸");
         btnPonerEsperaIcon.setToolTipText("Poner venta en espera");
@@ -323,6 +440,7 @@ public class ventas extends JPanel {
         btnVerEsperaIcon.putClientProperty("JButton.buttonType", "roundRect");
         btnVerEsperaIcon.addActionListener(e -> abrirDialogoVentasEnEspera());
 
+        panelAccionesDerecha.add(btnProductoRapidoIcon);
         panelAccionesDerecha.add(btnPonerEsperaIcon);
         panelAccionesDerecha.add(btnVerEsperaIcon);
 
@@ -436,7 +554,7 @@ public class ventas extends JPanel {
 
         // --- ENSAMBLAJE FINAL ---
         this.add(panelCabecera, BorderLayout.NORTH);
-        this.add(scrollCatalogo, BorderLayout.CENTER);
+        this.add(panelCentroConScroll, BorderLayout.CENTER);
         this.add(panelCheckout, BorderLayout.EAST);
 
         txtBuscador.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
@@ -868,96 +986,96 @@ public class ventas extends JPanel {
         }
     }
 
-   private void buscarYAgregarDirecto() {
-    String query = txtBuscadorDirecto.getText().trim().toLowerCase();
+    private void buscarYAgregarDirecto() {
+        String query = txtBuscadorDirecto.getText().trim().toLowerCase();
 
-    if (query.isEmpty()) {
-        return;
-    }
-
-    ProductoDTO mejorCandidato = null;
-    double mayorPuntaje = 0.0;
-
-    for (ProductoDTO p : listaProductos) {
-        String sku = p.getSku() != null ? p.getSku().toLowerCase() : "";
-        String nombre = p.getName() != null ? p.getName().toLowerCase() : "";
-
-        // 1. Coincidencia exacta de SKU (Prioridad absoluta para códigos de barras)
-        if (sku.equals(query)) {
-            mejorCandidato = p;
-            mayorPuntaje = 100.0;
-            break;
+        if (query.isEmpty()) {
+            return;
         }
 
-        double puntajeActual = 0.0;
+        ProductoDTO mejorCandidato = null;
+        double mayorPuntaje = 0.0;
 
-        // 2. Coincidencia exacta de nombre
-        if (nombre.equals(query)) {
-            puntajeActual = 95.0;
-        } 
-        // 3. Coincidencia parcial (Contiene la frase o letras)
-        else if (nombre.contains(query)) {
-            puntajeActual = 85.0;
-            if (nombre.startsWith(query)) {
-                puntajeActual = 90.0;
+        for (ProductoDTO p : listaProductos) {
+            String sku = p.getSku() != null ? p.getSku().toLowerCase() : "";
+            String nombre = p.getName() != null ? p.getName().toLowerCase() : "";
+
+            // 1. Coincidencia exacta de SKU (Prioridad absoluta para códigos de barras)
+            if (sku.equals(query)) {
+                mejorCandidato = p;
+                mayorPuntaje = 100.0;
+                break;
             }
-        } 
-        // 4. Búsqueda avanzada tolerante a faltas de ortografía extremas (Ej: "sigarros" -> "cigarros")
-        else {
-            String[] palabrasQuery = query.split("\\s+");
-            String[] palabrasNombre = nombre.split("\\s+");
-            double puntajeTotalPalabras = 0.0;
-            int palabrasEvaluadas = 0;
 
-            for (String qWord : palabrasQuery) {
-                if (qWord.length() < 1) continue; // Permitir evaluar incluso desde una letra
-                palabrasEvaluadas++;
-                double mejorSimilitudPalabra = 0.0;
+            double puntajeActual = 0.0;
 
-                for (String nWord : palabrasNombre) {
-                    // Calculamos la similitud de Levenshtein entre la palabra buscada y las del producto
-                    double similitud = calcularSimilitud(qWord, nWord);
-                    
-                    // Si contiene la subcadena o la similitud es alta (ej. 60% o más, detecta "sigarro" vs "cigarros")
-                    if (nWord.contains(qWord) || qWord.contains(nWord) || similitud >= 0.60) {
-                        double currentScore = similitud * 100.0;
-                        if (currentScore > mejorSimilitudPalabra) {
-                            mejorSimilitudPalabra = currentScore;
+            // 2. Coincidencia exacta de nombre
+            if (nombre.equals(query)) {
+                puntajeActual = 95.0;
+            } // 3. Coincidencia parcial (Contiene la frase o letras)
+            else if (nombre.contains(query)) {
+                puntajeActual = 85.0;
+                if (nombre.startsWith(query)) {
+                    puntajeActual = 90.0;
+                }
+            } // 4. Búsqueda avanzada tolerante a faltas de ortografía extremas (Ej: "sigarros" -> "cigarros")
+            else {
+                String[] palabrasQuery = query.split("\\s+");
+                String[] palabrasNombre = nombre.split("\\s+");
+                double puntajeTotalPalabras = 0.0;
+                int palabrasEvaluadas = 0;
+
+                for (String qWord : palabrasQuery) {
+                    if (qWord.length() < 1) {
+                        continue; // Permitir evaluar incluso desde una letra
+                    }
+                    palabrasEvaluadas++;
+                    double mejorSimilitudPalabra = 0.0;
+
+                    for (String nWord : palabrasNombre) {
+                        // Calculamos la similitud de Levenshtein entre la palabra buscada y las del producto
+                        double similitud = calcularSimilitud(qWord, nWord);
+
+                        // Si contiene la subcadena o la similitud es alta (ej. 60% o más, detecta "sigarro" vs "cigarros")
+                        if (nWord.contains(qWord) || qWord.contains(nWord) || similitud >= 0.60) {
+                            double currentScore = similitud * 100.0;
+                            if (currentScore > mejorSimilitudPalabra) {
+                                mejorSimilitudPalabra = currentScore;
+                            }
                         }
                     }
+                    puntajeTotalPalabras += mejorSimilitudPalabra;
                 }
-                puntajeTotalPalabras += mejorSimilitudPalabra;
+
+                if (palabrasEvaluadas > 0) {
+                    puntajeActual = puntajeTotalPalabras / palabrasEvaluadas;
+                }
             }
 
-            if (palabrasEvaluadas > 0) {
-                puntajeActual = puntajeTotalPalabras / palabrasEvaluadas;
+            // Nos quedamos con el producto que obtenga el puntaje más alto
+            if (puntajeActual > mayorPuntaje) {
+                mayorPuntaje = puntajeActual;
+                mejorCandidato = p;
             }
         }
 
-        // Nos quedamos con el producto que obtenga el puntaje más alto
-        if (puntajeActual > mayorPuntaje) {
-            mayorPuntaje = puntajeActual;
-            mejorCandidato = p;
+        // Umbral de aceptación flexible (mayor a 55.0 para atrapar errores ortográficos pero evitar basura)
+        if (mejorCandidato != null && mayorPuntaje >= 55.0) {
+            // Usamos alSeleccionarProducto para respetar la lógica de granel o cantidad
+            alSeleccionarProducto(mejorCandidato);
+
+            // Limpieza y enfoque para el próximo escaneo
+            txtBuscadorDirecto.setText("");
+            txtBuscadorDirecto.requestFocusInWindow();
+        } else {
+            // Feedback visual si no hay ninguna coincidencia razonable
+            JOptionPane.showMessageDialog(this,
+                    "No se encontró ningún producto parecido a: " + query,
+                    "Producto no encontrado",
+                    JOptionPane.ERROR_MESSAGE);
+            txtBuscadorDirecto.selectAll();
         }
     }
-
-    // Umbral de aceptación flexible (mayor a 55.0 para atrapar errores ortográficos pero evitar basura)
-    if (mejorCandidato != null && mayorPuntaje >= 55.0) {
-        // Usamos alSeleccionarProducto para respetar la lógica de granel o cantidad
-        alSeleccionarProducto(mejorCandidato);
-
-        // Limpieza y enfoque para el próximo escaneo
-        txtBuscadorDirecto.setText("");
-        txtBuscadorDirecto.requestFocusInWindow();
-    } else {
-        // Feedback visual si no hay ninguna coincidencia razonable
-        JOptionPane.showMessageDialog(this,
-                "No se encontró ningún producto parecido a: " + query,
-                "Producto no encontrado",
-                JOptionPane.ERROR_MESSAGE);
-        txtBuscadorDirecto.selectAll();
-    }
-}
 
 // Método auxiliar integrado para calcular similitud de palabras (Tolerancia a faltas de ortografía)
     private double calcularSimilitud(String s1, String s2) {
@@ -1163,7 +1281,6 @@ public class ventas extends JPanel {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-                // Coordenadas ajustadas para un rayo pequeño, elegante y simétrico
                 g2.setColor(new Color(250, 204, 21)); // Amarillo neón suave
                 int[] xPoints = {20, 15, 19, 17, 23, 18, 21};
                 int[] yPoints = {19, 23, 23, 27, 22, 22, 19};
@@ -1180,7 +1297,6 @@ public class ventas extends JPanel {
         lblTitulo.setForeground(new Color(248, 250, 252));
         panelSuperior.add(lblTitulo, BorderLayout.WEST);
 
-        // Botón de cierre con icono vectorial de "X" dibujado por código
         JButton btnCerrarX = new JButton() {
             @Override
             protected void paintComponent(Graphics g) {
@@ -1320,7 +1436,7 @@ public class ventas extends JPanel {
         panelCantidadContenedor.add(panelBotonesCantidad, BorderLayout.EAST);
         formPanel.add(panelCantidadContenedor, gbc);
 
-        // 3. Precio Unitario (Con selección automática total al hacer foco)
+        // 3. Precio Unitario
         gbc.gridy++;
         gbc.insets = new Insets(0, 0, 6, 0);
         JLabel lblPrecio = new JLabel("Precio unitario ($ MXN) *");
@@ -1444,6 +1560,7 @@ public class ventas extends JPanel {
 
                 boolean esGranel = toggleGranel.isSelected();
 
+                // SKU temporal o identificador único para el producto rápido
                 String skuGenerado = "RAP-" + (System.currentTimeMillis() % 1000000);
 
                 ProductoDTO p = new ProductoDTO();
@@ -1454,7 +1571,8 @@ public class ventas extends JPanel {
                 p.setGranel(esGranel);
                 p.setImagePath(null);
 
-                productoRepository.save(p);
+                // 🛑 SE ELIMINÓ productoRepository.save(p); PARA EVITAR GUARDARLO EN LA BASE DE DATOS.
+                // Ahora solo se envía de forma directa y temporal al carrito de la venta actual:
                 agregarAlCarrito(p, cantidad);
 
                 dialogo.dispose();
@@ -1462,8 +1580,15 @@ public class ventas extends JPanel {
             } catch (NumberFormatException ex) {
                 JOptionPane.showMessageDialog(dialogo, "Verifica que el precio y la cantidad contengan formato numérico válido.", "Formato incorrecto", JOptionPane.ERROR_MESSAGE);
             } catch (Exception ex) {
-                JOptionPane.showMessageDialog(dialogo, "Error crítico al registrar el producto: " + ex.getMessage(), "Error del sistema", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(dialogo, "Error crítico al procesar el producto: " + ex.getMessage(), "Error del sistema", JOptionPane.ERROR_MESSAGE);
                 ex.printStackTrace();
+            }
+        });
+
+        dialogo.addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowOpened(java.awt.event.WindowEvent evt) {
+                txtNombre.requestFocusInWindow();
             }
         });
 
@@ -2336,36 +2461,70 @@ public class ventas extends JPanel {
         panelCardsContenedor.repaint();
     }
 
-  private void filtrarCatalogo(String t) {
-        String query = t != null ? t.trim().toLowerCase() : "";
+    private void filtrarCatalogo(String t) {
+        // PROTECCIÓN TOTAL: Si t es nulo, lo tratamos como cadena vacía de forma segura
+        String query = (t != null) ? t.trim().toLowerCase() : "";
+
+        // 🛑 DEPURACIÓN EN CONSOLA: Mira tu consola de Java para ver qué está recibiendo realmente el buscador
+        System.out.println(">>> BUSCANDO TEXTO: [" + query + "] (Largo: " + query.length() + ")");
+
         List<ProductoDTO> filtrados = new ArrayList<>();
 
+        // 1. SI EL BUSCADOR ESTÁ VACÍO:
         if (query.isEmpty()) {
-            filtrados.addAll(listaProductos);
-        } else {
-            // Normalizamos la búsqueda para corregir faltas comunes al vuelo (ej: cambiar 's' inicial por 'c')
-            String queryNormalizada = query;
-            if (query.startsWith("sigar")) {
-                queryNormalizada = query.replace("sigar", "cigar");
-            } else if (query.startsWith("sig")) {
-                queryNormalizada = query.replace("sig", "cig");
+            System.out.println("-> El buscador está vacío. Mostrando primeros 40 productos.");
+            List<ProductoDTO> todosOrdenados = new ArrayList<>(listaProductos);
+            todosOrdenados.sort((a, b) -> {
+                boolean aTieneImg = (a.getImagePath() != null && !a.getImagePath().trim().isEmpty());
+                boolean bTieneImg = (b.getImagePath() != null && !b.getImagePath().trim().isEmpty());
+                if (aTieneImg && !bTieneImg) {
+                    return -1;
+                }
+                if (!aTieneImg && bTieneImg) {
+                    return 1;
+                }
+                String nameA = a.getName() != null ? a.getName() : "";
+                String nameB = b.getName() != null ? b.getName() : "";
+                return nameA.compareToIgnoreCase(nameB);
+            });
+
+            int limiteInicial = Math.min(40, todosOrdenados.size());
+            for (int i = 0; i < limiteInicial; i++) {
+                filtrados.add(todosOrdenados.get(i));
             }
 
-            for (ProductoDTO p : listaProductos) {
-                String sku = p.getSku() != null ? p.getSku().toLowerCase() : "";
-                String nombre = p.getName() != null ? p.getName().toLowerCase() : "";
+            renderizarCards(filtrados);
+            return;
+        }
 
-                // Verificamos si coincide de forma directa o utilizando la palabra normalizada (cigarro)
-                if (sku.contains(query) || nombre.contains(query) || nombre.contains(queryNormalizada)) {
-                    filtrados.add(p);
-                }
+        // 2. BUSCADOR ACTIVO (Si escribiste "gomitas" o cualquier cosa)
+        for (ProductoDTO p : listaProductos) {
+            String nombre = p.getName() != null ? p.getName().toLowerCase() : "";
+            String sku = p.getSku() != null ? p.getSku().toLowerCase() : "";
+            boolean tieneImg = (p.getImagePath() != null && !p.getImagePath().trim().isEmpty());
+
+            // CONDICIÓN DIRECTA DE ACIERTO: Si el nombre o el SKU contienen lo que escribiste
+            if (nombre.contains(query) || sku.contains(query)) {
+                filtrados.add(p);
             }
         }
 
-        // Ordenamiento rápido alfabético
-        Collections.sort(filtrados, Comparator.comparing(p -> p.getName()));
-        
-        // Renderizamos las tarjetas de manera eficiente
+        System.out.println("-> Resultados encontrados para [" + query + "]: " + filtrados.size());
+
+        // 3. ORDENAMIENTO: Primero con imagen
+        filtrados.sort((a, b) -> {
+            boolean aTieneImg = (a.getImagePath() != null && !a.getImagePath().trim().isEmpty());
+            boolean bTieneImg = (b.getImagePath() != null && !b.getImagePath().trim().isEmpty());
+            if (aTieneImg && !bTieneImg) {
+                return -1;
+            }
+            if (!aTieneImg && bTieneImg) {
+                return 1;
+            }
+            return 0;
+        });
+
+        // Si no encontró nada, 'filtrados' estará vacío (tamaño 0) y limpiará la pantalla por completo
         renderizarCards(filtrados);
     }
 

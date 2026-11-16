@@ -17,7 +17,7 @@ import java.awt.EventQueue;
     "Conexion",
     "installers",
     "ventas",
-    "productoFrom",
+    "productoFrom", 
     "producto",
     "caja",
     "clientes",
