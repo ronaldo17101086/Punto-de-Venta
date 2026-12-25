@@ -101,173 +101,235 @@ public class ventas extends JPanel {
     }
 
     private void initComponentes() {
-        // --- MOTOR DE DISEÑO Y RENDIMIENTO (2026 PRO) ---
-        Color bgMain = new Color(248, 250, 253);
-        Color white = Color.WHITE;
-        Color greenScanner = new Color(34, 197, 94);
-        Color textDark = new Color(15, 23, 42);
+        // --- MOTOR DE DISEÑO Y RENDIMIENTO (2026 PRO - PALETA SUAVE) ---
+        Color bgMain = new Color(238, 241, 245);       // Fondo catálogo (gris-azulado suave)
+        Color surfaceSoft = new Color(246, 248, 250);  // Cabecera, checkout y botones (hueso frío)
+        Color surfaceHover = new Color(229, 234, 240); // Hover suave
+        Color surfacePress = new Color(218, 225, 234); // Presionado suave
+        Color greenScanner = new Color(22, 163, 74);   // Verde esmeralda reposado
+        Color textDark = new Color(30, 41, 59);
         Color textMuted = new Color(100, 116, 139);
-        Color borderSoft = new Color(230, 235, 245);
+        Color borderSoft = new Color(214, 221, 230);
         this.setLayout(new BorderLayout(0, 0));
 
         int columnasFijas = 4;
         panelCardsContenedor = new JPanel(new GridLayout(0, columnasFijas, 15, 15));
         panelCardsContenedor.setBackground(bgMain);
-        panelCardsContenedor.setBorder(new EmptyBorder(20, 10, 20, 10));
+        panelCardsContenedor.setBorder(new EmptyBorder(20, 15, 20, 15));
 
-        // --- 1. CONTENEDOR DEL CATÁLOGO Y SCROLL TÁCTIL SEGURO ---
-        JPanel wrapperCatalogo = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        // --- 1. CONTENEDOR DEL CATÁLOGO ADAPTATIVO Y SCROLL TÁCTIL SEGURO ---
+        JPanel wrapperCatalogo = new JPanel(new BorderLayout());
         wrapperCatalogo.setBackground(bgMain);
-        wrapperCatalogo.add(panelCardsContenedor);
+        wrapperCatalogo.add(panelCardsContenedor, BorderLayout.NORTH);
 
         scrollCatalogo = new JScrollPane(wrapperCatalogo);
         scrollCatalogo.setBorder(null);
         scrollCatalogo.getViewport().setBackground(bgMain);
-        scrollCatalogo.getVerticalScrollBar().setUnitIncrement(35);
         scrollCatalogo.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        scrollCatalogo.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
         scrollCatalogo.setWheelScrollingEnabled(true);
 
-        // Habilitar soporte táctil fluido nativo para barras de desplazamiento en FlatLaf / Windows
-        scrollCatalogo.getVerticalScrollBar().putClientProperty("JScrollBar.fastScroll", Boolean.TRUE);
+        JScrollBar vBar = scrollCatalogo.getVerticalScrollBar();
+        vBar.setUnitIncrement(35);
+        vBar.setBlockIncrement(180);
+        vBar.setPreferredSize(new Dimension(12, 0));
+        vBar.putClientProperty("JScrollBar.fastScroll", Boolean.TRUE);
+
+        // Ajuste dinámico de columnas según el ancho real del catálogo
+        scrollCatalogo.getViewport().addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                int anchoDisponible = scrollCatalogo.getViewport().getWidth();
+                if (anchoDisponible <= 0) {
+                    return;
+                }
+
+                int nuevasColumnas = anchoDisponible < 520 ? 2 : (anchoDisponible < 780 ? 3 : 4);
+                LayoutManager lm = panelCardsContenedor.getLayout();
+                if (lm instanceof GridLayout grid && grid.getColumns() != nuevasColumnas) {
+                    grid.setColumns(nuevasColumnas);
+                    panelCardsContenedor.revalidate();
+                }
+            }
+        });
 
         // --- GESTOR TÁCTIL Y DE ARRASTRE FLUIDO ---
-        final Point[] pointHolder = new Point[1];
+        final Point[] ultimoPuntoPantalla = new Point[1];
 
-        wrapperCatalogo.addMouseListener(new MouseAdapter() {
+        MouseAdapter dragScrollAdapter = new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {
-                pointHolder[0] = e.getPoint();
+                ultimoPuntoPantalla[0] = e.getLocationOnScreen();
             }
 
             @Override
             public void mouseReleased(MouseEvent e) {
-                pointHolder[0] = null;
+                ultimoPuntoPantalla[0] = null;
             }
-        });
 
-        wrapperCatalogo.addMouseMotionListener(new MouseMotionAdapter() {
             @Override
             public void mouseDragged(MouseEvent e) {
-                if (pointHolder[0] != null) {
-                    JViewport viewport = scrollCatalogo.getViewport();
-                    Point currentPoint = e.getPoint();
-                    int deltaY = pointHolder[0].y - currentPoint.y;
-
-                    Rectangle viewRect = viewport.getViewRect();
-                    viewRect.y += deltaY;
-
-                    int maxHeight = wrapperCatalogo.getHeight() - viewRect.height;
-                    viewRect.y = Math.max(0, Math.min(viewRect.y, maxHeight));
-
-                    viewport.setViewPosition(new Point(viewRect.x, viewRect.y));
-                    pointHolder[0] = new Point(currentPoint.x, currentPoint.y + deltaY);
+                if (ultimoPuntoPantalla[0] == null) {
+                    return;
                 }
-            }
-        });
+                Point actual = e.getLocationOnScreen();
+                int deltaY = ultimoPuntoPantalla[0].y - actual.y;
+                ultimoPuntoPantalla[0] = actual;
 
-        // --- BOTONES PROFESIONALES DE SCROLL LATERAL CON DESLIZAMIENTO CONTINUO ---
-        JButton btnScrollUp = new JButton("▲") {
+                JViewport viewport = scrollCatalogo.getViewport();
+                Point pos = viewport.getViewPosition();
+                int maxY = Math.max(0, wrapperCatalogo.getHeight() - viewport.getHeight());
+                pos.y = Math.max(0, Math.min(pos.y + deltaY, maxY));
+                viewport.setViewPosition(pos);
+            }
+        };
+
+        wrapperCatalogo.addMouseListener(dragScrollAdapter);
+        wrapperCatalogo.addMouseMotionListener(dragScrollAdapter);
+
+        // --- BOTONES MODERNOS DE SCROLL LATERAL (DISEÑO TÁCTIL 2026) ---
+        class BotonScrollModerno extends JButton {
+
+            private final boolean haciaArriba;
+
+            public BotonScrollModerno(boolean haciaArriba) {
+                this.haciaArriba = haciaArriba;
+                Dimension size = new Dimension(46, 54);
+                setPreferredSize(size);
+                setMinimumSize(size);
+                setMaximumSize(size);
+                setFocusPainted(false);
+                setBorderPainted(false);
+                setContentAreaFilled(false);
+                setOpaque(false);
+                setCursor(new Cursor(Cursor.HAND_CURSOR));
+            }
+
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+                int w = getWidth();
+                int h = getHeight();
+                int arc = 14;
+
+                // 1. Sombra sutil inferior para efecto elevado
+                g2.setColor(new Color(15, 23, 42, 14));
+                g2.fillRoundRect(1, 3, w - 2, h - 3, arc, arc);
+
+                // 2. Fondo suave con contraste cómodo
                 if (getModel().isPressed()) {
-                    g2.setColor(new Color(203, 213, 225));
+                    g2.setColor(surfacePress);
                 } else if (getModel().isRollover()) {
-                    g2.setColor(new Color(226, 232, 240));
+                    g2.setColor(surfaceHover);
                 } else {
-                    g2.setColor(Color.WHITE);
+                    g2.setColor(surfaceSoft);
                 }
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
-                g2.dispose();
-                super.paintComponent(g);
-            }
-        };
-        btnScrollUp.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        btnScrollUp.setForeground(new Color(71, 85, 105));
-        btnScrollUp.setPreferredSize(new Dimension(42, 50));
-        btnScrollUp.setFocusPainted(false);
-        btnScrollUp.setBorderPainted(false);
-        btnScrollUp.setContentAreaFilled(false);
-        btnScrollUp.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        btnScrollUp.setBorder(BorderFactory.createLineBorder(new Color(203, 213, 225), 1, true));
+                g2.fillRoundRect(1, 1, w - 2, h - 3, arc, arc);
 
-        JButton btnScrollDown = new JButton("▼") {
-            @Override
-            protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                if (getModel().isPressed()) {
-                    g2.setColor(new Color(203, 213, 225));
-                } else if (getModel().isRollover()) {
-                    g2.setColor(new Color(226, 232, 240));
+                // 3. Borde definido
+                if (getModel().isRollover() || getModel().isPressed()) {
+                    g2.setColor(new Color(148, 163, 184));
                 } else {
-                    g2.setColor(Color.WHITE);
+                    g2.setColor(borderSoft);
                 }
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
+                g2.setStroke(new BasicStroke(1.3f));
+                g2.drawRoundRect(1, 1, w - 3, h - 4, arc, arc);
+
+                // 4. Icono Chevron vectorial moderno
+                g2.setColor(getModel().isPressed() ? textDark : new Color(71, 85, 105));
+                g2.setStroke(new BasicStroke(2.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+
+                int cx = w / 2;
+                int cy = (h - 2) / 2;
+                int arrowW = 7;
+                int arrowH = 4;
+
+                if (haciaArriba) {
+                    g2.drawLine(cx - arrowW, cy + arrowH, cx, cy - arrowH);
+                    g2.drawLine(cx, cy - arrowH, cx + arrowW, cy + arrowH);
+                } else {
+                    g2.drawLine(cx - arrowW, cy - arrowH, cx, cy + arrowH);
+                    g2.drawLine(cx, cy + arrowH, cx + arrowW, cy - arrowH);
+                }
+
                 g2.dispose();
-                super.paintComponent(g);
             }
-        };
-        btnScrollDown.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        btnScrollDown.setForeground(new Color(71, 85, 105));
-        btnScrollDown.setPreferredSize(new Dimension(42, 50));
-        btnScrollDown.setFocusPainted(false);
-        btnScrollDown.setBorderPainted(false);
-        btnScrollDown.setContentAreaFilled(false);
-        btnScrollDown.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        btnScrollDown.setBorder(BorderFactory.createLineBorder(new Color(203, 213, 225), 1, true));
+        }
 
-        // Velocidad y temporizadores independientes para desplazamiento continuo
-        int scrollStep = 30;
+        JButton btnScrollUp = new BotonScrollModerno(true);
+        btnScrollUp.setToolTipText("Desplazar hacia arriba");
 
-        Timer timerUp = new Timer(25, e -> {
+        JButton btnScrollDown = new BotonScrollModerno(false);
+        btnScrollDown.setToolTipText("Desplazar hacia abajo");
+
+        // Velocidad y temporizadores independientes con frenado seguro
+        int scrollStep = 45;
+
+        Timer timerUp = new Timer(20, e -> {
             JScrollBar bar = scrollCatalogo.getVerticalScrollBar();
             int newVal = Math.max(bar.getValue() - scrollStep, bar.getMinimum());
             bar.setValue(newVal);
         });
 
-        Timer timerDown = new Timer(25, e -> {
+        Timer timerDown = new Timer(20, e -> {
             JScrollBar bar = scrollCatalogo.getVerticalScrollBar();
             int newVal = Math.min(bar.getValue() + scrollStep, bar.getMaximum());
             bar.setValue(newVal);
         });
 
-        btnScrollUp.addMouseListener(new java.awt.event.MouseAdapter() {
+        MouseAdapter controlUp = new MouseAdapter() {
             @Override
-            public void mousePressed(java.awt.event.MouseEvent evt) {
+            public void mousePressed(MouseEvent evt) {
                 timerUp.start();
             }
 
             @Override
-            public void mouseReleased(java.awt.event.MouseEvent evt) {
+            public void mouseReleased(MouseEvent evt) {
                 timerUp.stop();
             }
-        });
 
-        btnScrollDown.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override
-            public void mousePressed(java.awt.event.MouseEvent evt) {
+            public void mouseExited(MouseEvent evt) {
+                timerUp.stop();
+            }
+        };
+
+        MouseAdapter controlDown = new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent evt) {
                 timerDown.start();
             }
 
             @Override
-            public void mouseReleased(java.awt.event.MouseEvent evt) {
+            public void mouseReleased(MouseEvent evt) {
                 timerDown.stop();
             }
-        });
+
+            @Override
+            public void mouseExited(MouseEvent evt) {
+                timerDown.stop();
+            }
+        };
+
+        btnScrollUp.addMouseListener(controlUp);
+        btnScrollDown.addMouseListener(controlDown);
 
         JPanel panelBotonesScroll = new JPanel();
         panelBotonesScroll.setLayout(new BoxLayout(panelBotonesScroll, BoxLayout.Y_AXIS));
-        panelBotonesScroll.setOpaque(false);
-        panelBotonesScroll.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
+        panelBotonesScroll.setBackground(bgMain);
+        panelBotonesScroll.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 1, 0, 0, borderSoft),
+                BorderFactory.createEmptyBorder(0, 8, 0, 8)
+        ));
 
         btnScrollUp.setAlignmentX(Component.CENTER_ALIGNMENT);
         btnScrollDown.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         panelBotonesScroll.add(Box.createVerticalGlue());
         panelBotonesScroll.add(btnScrollUp);
-        panelBotonesScroll.add(Box.createRigidArea(new Dimension(0, 8)));
+        panelBotonesScroll.add(Box.createRigidArea(new Dimension(0, 12)));
         panelBotonesScroll.add(btnScrollDown);
         panelBotonesScroll.add(Box.createVerticalGlue());
 
@@ -279,17 +341,67 @@ public class ventas extends JPanel {
 
         // --- 2. CABECERA (BUSCADORES) ---
         JPanel panelCabecera = new JPanel(new GridBagLayout());
-        panelCabecera.setBackground(white);
+        panelCabecera.setBackground(surfaceSoft);
         panelCabecera.setPreferredSize(new Dimension(0, 85));
         panelCabecera.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, borderSoft));
         GridBagConstraints gbc = new GridBagConstraints();
 
-        // Botón Actualizar
-        JButton btnActualizar = new JButton("\u27F3");
-        btnActualizar.setPreferredSize(new Dimension(45, 42));
-        btnActualizar.setFont(new Font("Segoe UI Symbol", Font.BOLD, 20));
-        btnActualizar.putClientProperty("JButton.buttonType", "roundRect");
-        btnActualizar.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        // --- CLASE AUXILIAR PARA BOTONES DE ACCIÓN MODERNOS ---
+        class BotonAccionModerno extends JButton {
+
+            public BotonAccionModerno(String text, String tooltip, Color hoverBg, Color hoverBorder) {
+                super(text);
+                setToolTipText(tooltip);
+                setPreferredSize(new Dimension(44, 42));
+                setFont(new Font("Segoe UI Emoji", Font.PLAIN, 16));
+                setFocusPainted(false);
+                setBorderPainted(false);
+                setContentAreaFilled(false);
+                setOpaque(false);
+                setCursor(new Cursor(Cursor.HAND_CURSOR));
+            }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+                int w = getWidth();
+                int h = getHeight();
+                int arc = 12;
+
+                // Sombra sutil inferior
+                g2.setColor(new Color(15, 23, 42, 10));
+                g2.fillRoundRect(1, 2, w - 2, h - 2, arc, arc);
+
+                // Fondo suave según estado
+                if (getModel().isPressed()) {
+                    g2.setColor(surfacePress);
+                } else if (getModel().isRollover()) {
+                    g2.setColor(surfaceHover);
+                } else {
+                    g2.setColor(bgMain);
+                }
+                g2.fillRoundRect(1, 1, w - 2, h - 3, arc, arc);
+
+                // Borde sutil elegante
+                if (getModel().isRollover() || getModel().isPressed()) {
+                    g2.setColor(new Color(148, 163, 184));
+                } else {
+                    g2.setColor(borderSoft);
+                }
+                g2.setStroke(new BasicStroke(1.2f));
+                g2.drawRoundRect(1, 1, w - 3, h - 4, arc, arc);
+
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        }
+
+        // Botón Actualizar Moderno
+        JButton btnActualizar = new BotonAccionModerno("\u27F3", "Actualizar catálogo", surfaceHover, new Color(148, 163, 184));
+        btnActualizar.setForeground(textDark);
+        btnActualizar.setFont(new Font("Segoe UI Symbol", Font.BOLD, 18));
         btnActualizar.addActionListener(e -> {
             txtBuscador.setText("");
             cargarProductosCompletos();
@@ -299,6 +411,8 @@ public class ventas extends JPanel {
         txtBuscador = new tools.PlaceholderTextField("");
         txtBuscador.setPreferredSize(new Dimension(280, 42));
         txtBuscador.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+        txtBuscador.setBackground(bgMain);
+        txtBuscador.setForeground(textDark);
 
         // Botón de Limpieza (X) Mejorado
         JButton btnClear = new JButton() {
@@ -312,10 +426,10 @@ public class ventas extends JPanel {
                 int y = (getHeight() - size) / 2;
 
                 if (getModel().isRollover()) {
-                    g2.setColor(new Color(226, 232, 240));
+                    g2.setColor(surfaceHover);
                     g2.fillRoundRect(x, y, size, size, 8, 8);
                 } else if (getModel().isPressed()) {
-                    g2.setColor(new Color(203, 213, 225));
+                    g2.setColor(surfacePress);
                     g2.fillRoundRect(x, y, size, size, 8, 8);
                 }
 
@@ -348,8 +462,8 @@ public class ventas extends JPanel {
         txtBuscador.putClientProperty("JTextField.padding", new Insets(0, 12, 0, 10));
 
         // --- DEFINICIÓN DE COLORES PARA BUSCADOR DIRECTO ---
-        Color emeraldBG = new Color(240, 253, 244);
-        Color emeraldBorder = new Color(34, 197, 94);
+        Color emeraldBG = new Color(226, 244, 233);
+        Color emeraldBorder = new Color(74, 173, 114);
         Color emeraldText = new Color(21, 128, 61);
 
         // Buscador Directo por SKU
@@ -362,7 +476,7 @@ public class ventas extends JPanel {
         txtBuscadorDirecto.putClientProperty("JTextField.leadingIcon", new com.formdev.flatlaf.icons.FlatSearchWithHistoryIcon());
         txtBuscadorDirecto.putClientProperty("JComponent.roundRect", true);
         txtBuscadorDirecto.putClientProperty("JTextField.outlineColor", emeraldBorder);
-        txtBuscadorDirecto.putClientProperty("JTextField.focusedBackground", Color.WHITE);
+        txtBuscadorDirecto.putClientProperty("JTextField.focusedBackground", surfaceSoft);
         txtBuscadorDirecto.putClientProperty("JTextField.showClearButton", true);
         txtBuscadorDirecto.putClientProperty("JTextField.padding", new Insets(0, 10, 0, 10));
         txtBuscadorDirecto.addActionListener(e -> buscarYAgregarDirecto());
@@ -413,31 +527,19 @@ public class ventas extends JPanel {
 
         // --- PANEL DERECHO: PRODUCTO RÁPIDO + ESPERA + MENÚ ---
         JPanel panelAccionesDerecha = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        panelAccionesDerecha.setBackground(white);
+        panelAccionesDerecha.setBackground(surfaceSoft);
 
-        // Botón de Producto Rápido con ícono de rayo
-        JButton btnProductoRapidoIcon = new JButton("⚡");
-        btnProductoRapidoIcon.setToolTipText("Producto Rápido");
-        btnProductoRapidoIcon.setPreferredSize(new Dimension(42, 42));
-        btnProductoRapidoIcon.setFont(new Font("Segoe UI Symbol", Font.PLAIN, 15));
-        btnProductoRapidoIcon.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        btnProductoRapidoIcon.putClientProperty("JButton.buttonType", "roundRect");
+        // Botones de Acción Derecha Modernos
+        JButton btnProductoRapidoIcon = new BotonAccionModerno("⚡", "Producto Rápido", surfaceHover, new Color(217, 119, 6));
+        btnProductoRapidoIcon.setForeground(new Color(180, 83, 9));
         btnProductoRapidoIcon.addActionListener(e -> abrirDialogoProductoRapido());
 
-        JButton btnPonerEsperaIcon = new JButton("⏸");
-        btnPonerEsperaIcon.setToolTipText("Poner venta en espera");
-        btnPonerEsperaIcon.setPreferredSize(new Dimension(42, 42));
-        btnPonerEsperaIcon.setFont(new Font("Segoe UI Symbol", Font.PLAIN, 15));
-        btnPonerEsperaIcon.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        btnPonerEsperaIcon.putClientProperty("JButton.buttonType", "roundRect");
+        JButton btnPonerEsperaIcon = new BotonAccionModerno("⏸", "Poner venta en espera", surfaceHover, new Color(148, 163, 184));
+        btnPonerEsperaIcon.setForeground(new Color(71, 85, 105));
         btnPonerEsperaIcon.addActionListener(e -> ponerVentaActualEnEspera());
 
-        JButton btnVerEsperaIcon = new JButton("⏳");
-        btnVerEsperaIcon.setToolTipText("Ver ventas en espera");
-        btnVerEsperaIcon.setPreferredSize(new Dimension(42, 42));
-        btnVerEsperaIcon.setFont(new Font("Segoe UI Symbol", Font.PLAIN, 15));
-        btnVerEsperaIcon.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        btnVerEsperaIcon.putClientProperty("JButton.buttonType", "roundRect");
+        JButton btnVerEsperaIcon = new BotonAccionModerno("⏳", "Ver ventas en espera", surfaceHover, new Color(148, 163, 184));
+        btnVerEsperaIcon.setForeground(new Color(71, 85, 105));
         btnVerEsperaIcon.addActionListener(e -> abrirDialogoVentasEnEspera());
 
         panelAccionesDerecha.add(btnProductoRapidoIcon);
@@ -445,7 +547,7 @@ public class ventas extends JPanel {
         panelAccionesDerecha.add(btnVerEsperaIcon);
 
         JPanel panelExtremoDerecho = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
-        panelExtremoDerecho.setBackground(white);
+        panelExtremoDerecho.setBackground(surfaceSoft);
         panelExtremoDerecho.add(panelAccionesDerecha);
 
         configurarMenuOpciones(panelExtremoDerecho, new GridBagConstraints());
@@ -459,8 +561,8 @@ public class ventas extends JPanel {
 
         // --- 3. PANEL CHECKOUT ---
         JPanel panelCheckout = new JPanel(new BorderLayout());
-        panelCheckout.setPreferredSize(new Dimension(430, 0));
-        panelCheckout.setBackground(white);
+        panelCheckout.setPreferredSize(new Dimension(390, 0));
+        panelCheckout.setBackground(surfaceSoft);
         panelCheckout.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, borderSoft));
 
         comboClientes = new JComboBox<>();
@@ -470,8 +572,8 @@ public class ventas extends JPanel {
         txtComentarios = new JTextField();
 
         btnFinalizar = new JButton("$ 0.00 MXN");
-        btnFinalizar.setBackground(new Color(200, 200, 200));
-        btnFinalizar.setForeground(Color.WHITE);
+        btnFinalizar.setBackground(new Color(186, 194, 204));
+        btnFinalizar.setForeground(surfaceSoft);
         btnFinalizar.setFont(new Font("Segoe UI Black", Font.PLAIN, 26));
         btnFinalizar.setPreferredSize(new Dimension(0, 70));
         btnFinalizar.setBorder(null);
@@ -486,11 +588,13 @@ public class ventas extends JPanel {
                 double valor = Double.parseDouble(texto);
                 if (valor > 0) {
                     btnFinalizar.setEnabled(true);
-                    btnFinalizar.setBackground(new Color(34, 197, 94));
+                    btnFinalizar.setBackground(greenScanner);
+                    btnFinalizar.setForeground(new Color(248, 250, 252));
                     btnFinalizar.setCursor(new Cursor(Cursor.HAND_CURSOR));
                 } else {
                     btnFinalizar.setEnabled(false);
-                    btnFinalizar.setBackground(new Color(200, 200, 200));
+                    btnFinalizar.setBackground(new Color(186, 194, 204));
+                    btnFinalizar.setForeground(surfaceSoft);
                     btnFinalizar.setCursor(new Cursor(Cursor.DEFAULT_CURSOR));
                 }
             } catch (Exception ex) {
@@ -500,23 +604,23 @@ public class ventas extends JPanel {
 
         panelCarritoContenedor = new JPanel();
         panelCarritoContenedor.setLayout(new BoxLayout(panelCarritoContenedor, BoxLayout.Y_AXIS));
-        panelCarritoContenedor.setBackground(white);
+        panelCarritoContenedor.setBackground(surfaceSoft);
 
         JPanel wrapperCarrito = new JPanel(new BorderLayout());
-        wrapperCarrito.setBackground(white);
+        wrapperCarrito.setBackground(surfaceSoft);
         wrapperCarrito.add(panelCarritoContenedor, BorderLayout.NORTH);
 
         JScrollPane scrollCarrito = new JScrollPane(wrapperCarrito);
         scrollCarrito.setBorder(null);
-        scrollCarrito.getViewport().setBackground(white);
+        scrollCarrito.getViewport().setBackground(surfaceSoft);
         scrollCarrito.getVerticalScrollBar().setUnitIncrement(25);
         scrollCarrito.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
 
         // --- 4. PIE DE PAGO ---
         JPanel pPieVenta = new JPanel(new GridBagLayout());
-        pPieVenta.setBackground(white);
+        pPieVenta.setBackground(bgMain);
         pPieVenta.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(2, 0, 0, 0, new Color(235, 238, 242)),
+                BorderFactory.createMatteBorder(1, 0, 0, 0, borderSoft),
                 BorderFactory.createEmptyBorder(20, 40, 20, 40)
         ));
 
@@ -526,10 +630,12 @@ public class ventas extends JPanel {
 
         lblSubtotal = new JLabel("$ 0.00");
         lblSubtotal.setFont(new Font("Segoe UI Semibold", Font.PLAIN, 19));
+        lblSubtotal.setForeground(textDark);
         lblSubtotal.setHorizontalAlignment(SwingConstants.RIGHT);
 
         lblIVA = new JLabel("$ 0.00");
         lblIVA.setFont(new Font("Segoe UI Semibold", Font.PLAIN, 19));
+        lblIVA.setForeground(textDark);
         lblIVA.setHorizontalAlignment(SwingConstants.RIGHT);
 
         JLabel tSub = new JLabel("Subtotal Neto:");
@@ -1118,7 +1224,18 @@ public class ventas extends JPanel {
         return costs[s2.length()];
     }
 
+// Campos de soporte para el Ticket / Cotización en vivo
+    private JDialog dialogoTicketCotizacion;
+    private JEditorPane visorTicketCotizacion;
+    private JLabel lblHoraTicket;
+
     private void configurarMenuOpciones(JPanel panelCabecera, GridBagConstraints gbc) {
+        Color surfaceSoft = new Color(246, 248, 250);
+        Color surfaceHover = new Color(229, 234, 240);
+        Color surfacePress = new Color(218, 225, 234);
+        Color borderSoft = new Color(214, 221, 230);
+        Color textDark = new Color(30, 41, 59);
+
         // 1. Botón "Más" con diseño limpio y minimalista
         JButton btnMas = new JButton() {
             @Override
@@ -1126,17 +1243,15 @@ public class ventas extends JPanel {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-                // Efecto de botón sutil y elegante al pasar el cursor
                 if (getModel().isPressed()) {
-                    g2.setColor(new Color(203, 213, 225));
+                    g2.setColor(surfacePress);
                 } else if (getModel().isRollover()) {
-                    g2.setColor(new Color(226, 232, 240));
+                    g2.setColor(surfaceHover);
                 } else {
-                    g2.setColor(new Color(248, 250, 252));
+                    g2.setColor(surfaceSoft);
                 }
                 g2.fillRoundRect(4, 4, getWidth() - 8, getHeight() - 8, 12, 12);
 
-                // Dibujar los 3 puntos con un color contrastante y elegante
                 g2.setColor(new Color(51, 65, 85));
                 int x = getWidth() / 2 - 2;
                 int yCenter = getHeight() / 2;
@@ -1154,19 +1269,17 @@ public class ventas extends JPanel {
         btnMas.setFocusPainted(false);
         btnMas.setCursor(new Cursor(Cursor.HAND_CURSOR));
 
-        // 2. Menú desplegable estilo "Card" moderna (Fondo blanco limpio, sombras y bordes suaves)
+        // 2. Menú desplegable estilo "Card" moderna en tonos suaves
         JPopupMenu menu = new JPopupMenu() {
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-                // Fondo principal blanco puro
-                g2.setColor(Color.WHITE);
+                g2.setColor(surfaceSoft);
                 g2.fillRoundRect(0, 0, getWidth(), getHeight(), 14, 14);
 
-                // Borde exterior fino y elegante
-                g2.setColor(new Color(226, 232, 240));
+                g2.setColor(borderSoft);
                 g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 14, 14);
                 g2.dispose();
             }
@@ -1175,21 +1288,16 @@ public class ventas extends JPanel {
         menu.setOpaque(false);
         menu.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
 
-        // Tipografía limpia y legible
         Font fontMenu = new Font("Segoe UI", Font.PLAIN, 14);
 
-        // --- NUEVA OPCIÓN: Producto Rápido ---
-        // --- NUEVA OPCIÓN: Producto Rápido con Icono Vectorial Nativo ---
+        // --- OPCIÓN: Producto Rápido ---
         JMenuItem itemProductoRapido = new JMenuItem("Producto Rápido", new Icon() {
             @Override
             public void paintIcon(Component c, Graphics g, int x, int y) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-                // Color amarillo/ámbar brillante para el rayo
-                g2.setColor(new Color(234, 179, 8));
-
-                // Coordenadas del icono vectorial de rayo (16x16 píxeles)
+                g2.setColor(new Color(217, 119, 6));
                 int[] xPoints = {x + 9, x + 3, x + 8, x + 6, x + 13, x + 7, x + 10};
                 int[] yPoints = {y + 1, y + 8, y + 8, y + 15, y + 7, y + 7, y + 1};
                 g2.fillPolygon(xPoints, yPoints, 7);
@@ -1207,9 +1315,13 @@ public class ventas extends JPanel {
                 return 16;
             }
         });
-
         estilizarItemModoClaro(itemProductoRapido, fontMenu);
         itemProductoRapido.addActionListener(e -> abrirDialogoProductoRapido());
+
+        // --- OPCIÓN: Ticket / Cotización ---
+        JMenuItem itemTicketCotizacion = new JMenuItem("Ticket / Cotización", new com.formdev.flatlaf.icons.FlatFileViewFileIcon());
+        estilizarItemModoClaro(itemTicketCotizacion, fontMenu);
+        itemTicketCotizacion.addActionListener(e -> abrirDialogoTicketCotizacion());
 
         // --- OPCIÓN 1: Seleccionar Cliente ---
         JMenuItem itemCliente = new JMenuItem("Seleccionar Cliente", new com.formdev.flatlaf.icons.FlatSearchIcon());
@@ -1245,6 +1357,7 @@ public class ventas extends JPanel {
 
         // Ensamblaje ordenado
         menu.add(itemProductoRapido);
+        menu.add(itemTicketCotizacion);
         menu.addSeparator();
         menu.add(itemCliente);
         menu.add(itemComentario);
@@ -1263,6 +1376,576 @@ public class ventas extends JPanel {
         gbc.weightx = 0.0;
         gbc.insets = new Insets(0, 5, 0, 15);
         panelCabecera.add(btnMas, gbc);
+    }
+
+    private void abrirDialogoTicketCotizacion() {
+        if (dialogoTicketCotizacion == null) {
+            Window owner = SwingUtilities.getWindowAncestor(this);
+            dialogoTicketCotizacion = new JDialog(owner, "Cotización / Ticket en vivo", Dialog.ModalityType.MODELESS);
+            dialogoTicketCotizacion.setSize(460, 680);
+            dialogoTicketCotizacion.setLocationRelativeTo(this);
+            dialogoTicketCotizacion.setLayout(new BorderLayout());
+
+            Color bgDialog = new Color(238, 241, 245);
+            Color surface = new Color(246, 248, 250);
+            Color border = new Color(214, 221, 230);
+            Color textDark = new Color(30, 41, 59);
+            Color accent = new Color(22, 163, 74);
+
+            // --- Barra superior ---
+            JPanel topBar = new JPanel(new BorderLayout());
+            topBar.setBackground(surface);
+            topBar.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(0, 0, 1, 0, border),
+                    new EmptyBorder(12, 16, 12, 16)
+            ));
+
+            JLabel titulo = new JLabel("Vista previa de cotización");
+            titulo.setFont(new Font("Segoe UI Semibold", Font.PLAIN, 15));
+            titulo.setForeground(textDark);
+
+            lblHoraTicket = new JLabel();
+            lblHoraTicket.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+            lblHoraTicket.setForeground(new Color(100, 116, 139));
+
+            topBar.add(titulo, BorderLayout.WEST);
+            topBar.add(lblHoraTicket, BorderLayout.EAST);
+
+            // --- Cuerpo del ticket ---
+            visorTicketCotizacion = new JEditorPane("text/html", "");
+            visorTicketCotizacion.setEditable(false);
+            visorTicketCotizacion.setBackground(surface);
+            visorTicketCotizacion.setBorder(new EmptyBorder(14, 16, 14, 16));
+
+            JScrollPane scrollTicket = new JScrollPane(visorTicketCotizacion);
+            scrollTicket.setBorder(null);
+            scrollTicket.getViewport().setBackground(bgDialog);
+
+            JPanel wrapperTicket = new JPanel(new BorderLayout());
+            wrapperTicket.setBackground(bgDialog);
+            wrapperTicket.setBorder(new EmptyBorder(14, 14, 14, 14));
+            wrapperTicket.add(scrollTicket, BorderLayout.CENTER);
+
+            // --- Barra inferior de acciones ---
+            JPanel bottomBar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
+            bottomBar.setBackground(surface);
+            bottomBar.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, border));
+
+            JButton btnActualizar = new JButton("Actualizar");
+            btnActualizar.setFocusPainted(false);
+            btnActualizar.addActionListener(e -> refrescarTicketCotizacion());
+
+            JButton btnCopiar = new JButton("Copiar texto");
+            btnCopiar.setFocusPainted(false);
+            btnCopiar.addActionListener(e -> copiarTicketComoImagen());
+
+            JButton btnImprimir = new JButton("Imprimir");
+            btnImprimir.setBackground(accent);
+            btnImprimir.setForeground(new Color(248, 250, 252));
+            btnImprimir.setFocusPainted(false);
+            btnImprimir.addActionListener(e -> {
+                try {
+                    visorTicketCotizacion.print();
+                } catch (Exception ex) {
+                    JOptionPane.showMessageDialog(dialogoTicketCotizacion,
+                            "No se pudo imprimir: " + ex.getMessage(),
+                            "Error", JOptionPane.ERROR_MESSAGE);
+                }
+            });
+
+            bottomBar.add(btnActualizar);
+            bottomBar.add(btnCopiar);
+            bottomBar.add(btnImprimir);
+
+            dialogoTicketCotizacion.add(topBar, BorderLayout.NORTH);
+            dialogoTicketCotizacion.add(wrapperTicket, BorderLayout.CENTER);
+            dialogoTicketCotizacion.add(bottomBar, BorderLayout.SOUTH);
+        }
+
+        refrescarTicketCotizacion();
+        dialogoTicketCotizacion.setVisible(true);
+        dialogoTicketCotizacion.toFront();
+    }
+
+   public void refrescarTicketCotizacion() {
+        if (visorTicketCotizacion == null) {
+            return;
+        }
+
+        String cliente = obtenerClienteSeleccionadoTicket();
+        String comentario = (txtComentarios != null) ? limpiarHtml(txtComentarios.getText()).trim() : "";
+        String fechaHora = java.time.LocalDateTime.now()
+                .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"));
+
+        if (lblHoraTicket != null) {
+            lblHoraTicket.setText("Act. " + fechaHora.substring(11));
+        }
+
+        java.util.List<DatosItemTicket> items = obtenerItemsCarritoActuales();
+        int totalArticulos = 0;
+        double sumaCalculada = 0.0;
+
+        StringBuilder filasHtml = new StringBuilder();
+        if (items.isEmpty()) {
+            filasHtml.append("<tr><td colspan='2' style='text-align:center;color:#64748b;padding:18px 0;'>")
+                     .append("El carrito está vacío</td></tr>");
+        } else {
+            for (DatosItemTicket d : items) {
+                totalArticulos++;
+                sumaCalculada += d.importe;
+
+                String tipoTexto = d.esGranel ? "GRANEL" : "UNIDAD";
+                String badgeStyle = d.esGranel
+                        ? "background:#dcfce7;color:#166534;"
+                        : "background:#e2e8f0;color:#334155;";
+
+                String cantFmt = d.esGranel
+                        ? String.format(java.util.Locale.US, "%.3f kg", d.cantidad)
+                        : String.format(java.util.Locale.US, "%.0f pza", d.cantidad);
+
+                filasHtml.append("<tr>")
+                         .append("<td style='padding:8px 4px 6px 0;border-bottom:1px dashed #cbd5e1;vertical-align:top;'>")
+                         .append("<div style='font-size:12.5px;font-weight:700;color:#0f172a;'>")
+                         .append(escaparHtml(d.nombre))
+                         .append("</div>")
+                         .append("<div style='font-size:10.5px;color:#64748b;margin-top:2px;'>")
+                         .append(cantFmt)
+                         .append(" &times; $")
+                         .append(String.format(java.util.Locale.US, "%.2f", d.precioUnitario))
+                         .append(" &nbsp;<span style='").append(badgeStyle)
+                         .append("padding:1px 5px;font-size:9.5px;font-weight:700;'>")
+                         .append(tipoTexto)
+                         .append("</span></div>")
+                         .append("</td>")
+                         .append("<td style='padding:8px 0 6px 6px;border-bottom:1px dashed #cbd5e1;text-align:right;vertical-align:top;font-size:12.5px;font-weight:700;color:#0f172a;white-space:nowrap;'>")
+                         .append("$").append(String.format(java.util.Locale.US, "%.2f", d.importe))
+                         .append("</td>")
+                         .append("</tr>");
+            }
+        }
+
+        double totalTexto = parsearMoneda(btnFinalizar != null ? btnFinalizar.getText() : "0");
+        double totalFinal = sumaCalculada > 0 ? sumaCalculada : totalTexto;
+
+        boolean esClienteEspecial = !cliente.equalsIgnoreCase("Público General");
+        String badgeCliente = esClienteEspecial
+                ? " &nbsp;<span style='background:#dbeafe;color:#1d4ed8;padding:1px 5px;font-size:9.5px;font-weight:700;'>CLIENTE</span>"
+                : "";
+
+        String bloqueComentario = comentario.isEmpty() ? ""
+                : "<div style='margin-top:8px;padding:6px 8px;background:#eef2f6;border-left:3px solid #64748b;font-size:11px;color:#334155;'>"
+                  + "<b>Nota:</b> " + escaparHtml(comentario) + "</div>";
+
+        String html = "<html><body style='font-family:Consolas,\"Segoe UI\",monospace;margin:0;padding:0;color:#1e293b;'>"
+                + "<div style='background:#f8fafc;border:1px solid #cbd5e1;padding:14px;'>"
+                + "<div style='text-align:center;border-bottom:1px dashed #94a3b8;padding-bottom:8px;'>"
+                + "<div style='font-size:15px;font-weight:800;color:#0f172a;'>CHANCUELLAR POS</div>"
+                + "<div style='font-size:10.5px;color:#64748b;'>COTIZACIÓN / TICKET PRELIMINAR</div>"
+                + "<div style='font-size:10px;color:#64748b;margin-top:2px;'>" + escaparHtml(fechaHora) + "</div>"
+                + "</div>"
+                + "<table style='width:100%;border-collapse:collapse;font-size:11px;margin:8px 0 6px 0;'>"
+                + "<tr><td style='padding:2px 0;'><b>Cliente:</b> " + escaparHtml(cliente) + badgeCliente + "</td>"
+                + "<td style='padding:2px 0;text-align:right;'><b>Renglones:</b> " + totalArticulos + "</td></tr>"
+                + "</table>"
+                + bloqueComentario
+                + "<table style='width:100%;border-collapse:collapse;margin-top:6px;'>"
+                + filasHtml
+                + "</table>"
+                + "<table style='width:100%;border-collapse:collapse;margin-top:10px;border-top:1px dashed #94a3b8;padding-top:8px;'>"
+                + "<tr><td style='padding:6px 0 0 0;font-size:14px;font-weight:800;color:#0f172a;'>TOTAL:</td>"
+                + "<td style='padding:6px 0 0 0;text-align:right;font-size:14px;font-weight:800;color:#15803d;'>$"
+                + String.format(java.util.Locale.US, "%.2f", totalFinal) + " MXN</td></tr>"
+                + "</table>"
+                + "</div></body></html>";
+
+        visorTicketCotizacion.setText(html);
+        visorTicketCotizacion.setCaretPosition(0);
+    }
+
+    private String obtenerClienteSeleccionadoTicket() {
+        // 1. Revisa campos comunes si tu diálogo guarda el cliente fuera del combo
+        for (String campo : new String[]{
+            "clienteSeleccionado", "nombreClienteSeleccionado", "clienteActual", "clienteVenta"
+        }) {
+            try {
+                var f = this.getClass().getDeclaredField(campo);
+                f.setAccessible(true);
+                Object val = f.get(this);
+                String texto = extraerNombreCliente(val);
+                if (!texto.isBlank()) {
+                    return texto;
+                }
+            } catch (ReflectiveOperationException ignored) {
+            }
+        }
+
+        // 2. Revisa el comboClientes
+        if (comboClientes != null && comboClientes.getSelectedItem() != null) {
+            String texto = extraerNombreCliente(comboClientes.getSelectedItem());
+            if (!texto.isBlank()) {
+                return texto;
+            }
+        }
+
+        return "Público General";
+    }
+
+    private String extraerNombreCliente(Object obj) {
+        if (obj == null) {
+            return "";
+        }
+        if (obj instanceof String s) {
+            return limpiarHtml(s);
+        }
+        for (String getter : new String[]{"getNombre", "getNombreCompleto", "getRazonSocial", "getCliente"}) {
+            try {
+                Object r = obj.getClass().getMethod(getter).invoke(obj);
+                if (r != null && !r.toString().isBlank()) {
+                    return limpiarHtml(r.toString());
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return limpiarHtml(obj.toString());
+    }
+
+    private java.util.List<DatosItemTicket> obtenerItemsCarritoActuales() {
+        java.util.List<DatosItemTicket> resultado = new java.util.ArrayList<>();
+        if (panelCarritoContenedor == null) {
+            return resultado;
+        }
+
+        for (Component comp : panelCarritoContenedor.getComponents()) {
+            if (!(comp instanceof Container fila)) {
+                continue;
+            }
+
+            java.util.List<String> textos = new java.util.ArrayList<>();
+            java.util.List<Double> decimales = new java.util.ArrayList<>();
+            recolectarTextosYNumeros(fila, textos, decimales);
+
+            DatosItemTicket item = new DatosItemTicket();
+
+            for (String t : textos) {
+                String limp = t.trim();
+                if (limp.isEmpty()) {
+                    continue;
+                }
+                String low = limp.toLowerCase();
+                if (low.startsWith("unit") || limp.contains("$")
+                        || limp.equals("-") || limp.equals("+")) {
+                    continue;
+                }
+                if (limp.matches("-?\\d+(\\.\\d+)?")) {
+                    continue;
+                }
+                item.nombre = limp;
+                break;
+            }
+
+            for (String t : textos) {
+                if (t.toLowerCase().contains("unit")) {
+                    double p = parsearMoneda(t);
+                    if (p > 0) {
+                        item.precioUnitario = p;
+                    }
+                }
+            }
+
+            Double cantidadEncontrada = buscarCantidadEnFila(fila);
+            if (cantidadEncontrada != null && cantidadEncontrada > 0) {
+                item.cantidad = cantidadEncontrada;
+            } else if (!decimales.isEmpty()) {
+                item.cantidad = decimales.get(0);
+            } else {
+                item.cantidad = 1.0;
+            }
+
+            for (int i = textos.size() - 1; i >= 0; i--) {
+                String t = textos.get(i).trim();
+                if (t.contains("$")) {
+                    double imp = parsearMoneda(t);
+                    if (imp > 0) {
+                        item.importe = imp;
+                        break;
+                    }
+                }
+            }
+
+            if (item.precioUnitario == 0 && item.cantidad > 0 && item.importe > 0) {
+                item.precioUnitario = item.importe / item.cantidad;
+            }
+            if (item.importe == 0) {
+                item.importe = item.cantidad * item.precioUnitario;
+            }
+
+            item.esGranel = (Math.abs(item.cantidad % 1.0) > 0.0001)
+                    || item.nombre.toLowerCase().contains("kg")
+                    || item.nombre.toLowerCase().contains("granel");
+
+            if (!item.nombre.equals("Producto") || item.importe > 0) {
+                resultado.add(item);
+            }
+        }
+        return resultado;
+    }
+
+    private Double buscarCantidadEnFila(Component c) {
+        if (c instanceof javax.swing.text.JTextComponent tf) {
+            String txt = limpiarHtml(tf.getText()).trim().replace(",", ".");
+            if (txt.matches("\\d+(\\.\\d+)?")) {
+                try {
+                    return Double.parseDouble(txt);
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        if (c instanceof Container cont) {
+            for (Component child : cont.getComponents()) {
+                Double val = buscarCantidadEnFila(child);
+                if (val != null) {
+                    return val;
+                }
+            }
+        }
+        return null;
+    }
+
+    private void recolectarTextosYNumeros(Component c, java.util.List<String> textos, java.util.List<Double> nums) {
+        if (c instanceof JLabel lbl) {
+            String t = limpiarHtml(lbl.getText());
+            if (!t.isBlank()) {
+                textos.add(t.trim());
+            }
+        } else if (c instanceof javax.swing.text.JTextComponent tf) {
+            String t = limpiarHtml(tf.getText());
+            if (!t.isBlank()) {
+                String limp = t.trim().replace(",", ".");
+                textos.add(limp);
+                if (limp.matches("\\d+(\\.\\d+)?")) {
+                    try {
+                        nums.add(Double.parseDouble(limp));
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+            }
+        }
+        if (c instanceof Container cont) {
+            for (Component child : cont.getComponents()) {
+                recolectarTextosYNumeros(child, textos, nums);
+            }
+        }
+    }
+
+    private static class DatosItemTicket {
+
+        String nombre = "Producto";
+        double cantidad = 1;
+        double precioUnitario = 0;
+        double importe = 0;
+        boolean esGranel = false;
+    }
+
+    private double parsearMoneda(String texto) {
+        if (texto == null) {
+            return 0.0;
+        }
+        String limpio = limpiarHtml(texto).replaceAll("[^0-9.]", "");
+        try {
+            return Double.parseDouble(limpio);
+        } catch (NumberFormatException e) {
+            return 0.0;
+        }
+    }
+
+    private String limpiarHtml(String s) {
+        if (s == null) {
+            return "";
+        }
+        return s.replaceAll("(?is)<[^>]*>", " ")
+                .replace("&nbsp;", " ")
+                .replace("&amp;", "&")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replaceAll("\\s+", " ")
+                .trim();
+    }
+
+    private String escaparHtml(String s) {
+        if (s == null) {
+            return "";
+        }
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
+    private void copiarTicketComoImagen() {
+        if (visorTicketCotizacion == null) {
+            return;
+        }
+        try {
+            java.awt.image.BufferedImage imagenCompleta = renderizarTicketCompleto();
+            if (imagenCompleta == null) {
+                return;
+            }
+
+            java.awt.datatransfer.Transferable transferable = new java.awt.datatransfer.Transferable() {
+                @Override
+                public java.awt.datatransfer.DataFlavor[] getTransferDataFlavors() {
+                    return new java.awt.datatransfer.DataFlavor[]{
+                        java.awt.datatransfer.DataFlavor.imageFlavor
+                    };
+                }
+
+                @Override
+                public boolean isDataFlavorSupported(java.awt.datatransfer.DataFlavor flavor) {
+                    return java.awt.datatransfer.DataFlavor.imageFlavor.equals(flavor);
+                }
+
+                @Override
+                public Object getTransferData(java.awt.datatransfer.DataFlavor flavor)
+                        throws java.awt.datatransfer.UnsupportedFlavorException {
+                    if (!isDataFlavorSupported(flavor)) {
+                        throw new java.awt.datatransfer.UnsupportedFlavorException(flavor);
+                    }
+                    return imagenCompleta;
+                }
+            };
+
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(transferable, null);
+
+            JOptionPane.showMessageDialog(
+                    dialogoTicketCotizacion,
+                    "Cotización completa copiada como imagen. Ya puedes pegarla (Ctrl+V) en WhatsApp.",
+                    "Copiado",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+        } catch (Exception ex) {
+            ex.printStackTrace();
+            JOptionPane.showMessageDialog(
+                    dialogoTicketCotizacion,
+                    "No se pudo copiar la imagen: " + ex.getMessage(),
+                    "Error",
+                    JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }
+
+    private java.awt.image.BufferedImage renderizarTicketCompleto() {
+        int ancho = 420;
+
+        JEditorPane renderPane = new JEditorPane("text/html", visorTicketCotizacion.getText());
+        renderPane.setEditable(false);
+        renderPane.setBackground(new Color(238, 241, 245));
+        renderPane.setBorder(new EmptyBorder(14, 14, 14, 14));
+        renderPane.setSize(new Dimension(ancho, Short.MAX_VALUE));
+
+        // Forzar layout de HTMLEditorKit para obtener el alto real sin cortes
+        javax.swing.text.View view = renderPane.getUI().getRootView(renderPane);
+        view.setSize(ancho, Short.MAX_VALUE);
+        int alto = Math.max((int) Math.ceil(view.getPreferredSpan(javax.swing.text.View.Y_AXIS)) + 28, 260);
+
+        renderPane.setSize(new Dimension(ancho, alto));
+
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(
+                ancho, alto, java.awt.image.BufferedImage.TYPE_INT_RGB
+        );
+        Graphics2D g2 = img.createGraphics();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        g2.setColor(new Color(238, 241, 245));
+        g2.fillRect(0, 0, ancho, alto);
+
+        renderPane.paint(g2);
+        g2.dispose();
+        return img;
+    }
+
+    private void guardarTicketComoPng() {
+        if (visorTicketCotizacion == null) {
+            return;
+        }
+        try {
+            java.awt.image.BufferedImage imagenCompleta = renderizarTicketCompleto();
+            JFileChooser chooser = new JFileChooser();
+            chooser.setSelectedFile(new java.io.File("cotizacion_chancuellar.png"));
+            if (chooser.showSaveDialog(dialogoTicketCotizacion) == JFileChooser.APPROVE_OPTION) {
+                java.io.File destino = chooser.getSelectedFile();
+                if (!destino.getName().toLowerCase().endsWith(".png")) {
+                    destino = new java.io.File(destino.getAbsolutePath() + ".png");
+                }
+                javax.imageio.ImageIO.write(imagenCompleta, "png", destino);
+                JOptionPane.showMessageDialog(
+                        dialogoTicketCotizacion,
+                        "Imagen guardada en:\n" + destino.getAbsolutePath(),
+                        "Guardado",
+                        JOptionPane.INFORMATION_MESSAGE
+                );
+            }
+        } catch (Exception ex) {
+            ex.printStackTrace();
+            JOptionPane.showMessageDialog(
+                    dialogoTicketCotizacion,
+                    "No se pudo guardar el PNG: " + ex.getMessage(),
+                    "Error",
+                    JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }
+
+    private DatosItemTicket extraerDatosItem(Object item) {
+        DatosItemTicket d = new DatosItemTicket();
+        if (item == null) {
+            return d;
+        }
+        d.nombre = leerString(item, "getNombre", "getDescripcion", "getProductoNombre");
+        d.cantidad = leerDouble(item, "getCantidad", "getPeso");
+        d.precioUnitario = leerDouble(item, "getPrecioUnitario", "getPrecio");
+        d.importe = leerDouble(item, "getSubtotal", "getImporte", "getTotal");
+        if (d.importe == 0) {
+            d.importe = d.cantidad * d.precioUnitario;
+        }
+        d.esGranel = leerBoolean(item, "isGranel", "getEsGranel", "isVentaGranel")
+                || (d.cantidad % 1 != 0);
+        return d;
+    }
+
+    private String leerString(Object obj, String... getters) {
+        for (String g : getters) {
+            try {
+                Object r = obj.getClass().getMethod(g).invoke(obj);
+                if (r != null) {
+                    return r.toString();
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return obj.toString();
+    }
+
+    private double leerDouble(Object obj, String... getters) {
+        for (String g : getters) {
+            try {
+                Object r = obj.getClass().getMethod(g).invoke(obj);
+                if (r instanceof Number n) {
+                    return n.doubleValue();
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return 0.0;
+    }
+
+    private boolean leerBoolean(Object obj, String... getters) {
+        for (String g : getters) {
+            try {
+                Object r = obj.getClass().getMethod(g).invoke(obj);
+                if (r instanceof Boolean b) {
+                    return b;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return false;
     }
 
     private void abrirDialogoProductoRapido() {
@@ -3130,10 +3813,7 @@ public class ventas extends JPanel {
             comboClientes.addItem(new clientInterface.ItemClienteCombo(null, "Público General"));
             comboClientes.setSelectedIndex(0);
         }
-
         txtBuscador.requestFocusInWindow();
-
-        JOptionPane.showMessageDialog(this, "Venta puesta en espera.\nFolio: " + ventaEspera.getFolio(), "Éxito", JOptionPane.INFORMATION_MESSAGE);
     }
 
     public void abrirDialogoVentasEnEspera() {
@@ -3275,8 +3955,6 @@ public class ventas extends JPanel {
                 // 6. Eliminar de la lista de espera y cerrar el diálogo
                 ventasEnEsperaList.remove(sel);
                 win.dispose();
-
-                JOptionPane.showMessageDialog(this, "Venta " + sel.getFolio() + " recuperada con éxito.", "Restaurado", JOptionPane.INFORMATION_MESSAGE);
             } else {
                 JOptionPane.showMessageDialog(win, "Selecciona una venta de la lista para recuperar.", "Aviso", JOptionPane.WARNING_MESSAGE);
             }

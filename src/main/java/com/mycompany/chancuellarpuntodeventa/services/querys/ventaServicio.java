@@ -97,8 +97,7 @@ public class ventaServicio {
             this.status = status;
         }
     }
-
-    @Transactional
+@Transactional
     public String registrarVentaCompleta(VentaDTO dto) throws Exception {
 
         // 1. Validar que el carrito no esté vacío
@@ -148,7 +147,32 @@ public class ventaServicio {
         venta.setTotal(dto.getTotalVenta());
         venta.setTipoPago(dto.getTipoPago());
         venta.setEsCredito(dto.isEsCredito());
-        venta.setComentarios(dto.getComentarios());
+
+        // --- ANEXAR PRODUCTOS RÁPIDOS A LOS COMENTARIOS DE LA VENTA ---
+        StringBuilder comentariosCompletos = new StringBuilder(
+                dto.getComentarios() != null ? dto.getComentarios().trim() : ""
+        );
+        for (ProductoDTO prod : productos) {
+            boolean esRapido = (prod.getId() == null || prod.getId() <= 0)
+                    || (prod.getSku() != null && prod.getSku().startsWith("RAP-"));
+            if (esRapido) {
+                BigDecimal cant = prod.getCantidad() != null ? prod.getCantidad() : BigDecimal.ONE;
+                BigDecimal precio = prod.getPrice() != null ? prod.getPrice() : BigDecimal.ZERO;
+                if (comentariosCompletos.length() > 0) {
+                    comentariosCompletos.append(" | ");
+                }
+                comentariosCompletos.append("[Rápido: ")
+                        .append(cant.stripTrailingZeros().toPlainString())
+                        .append("x ")
+                        .append(prod.getName())
+                        .append(" ($")
+                        .append(precio)
+                        .append(")]");
+            }
+        }
+        venta.setComentarios(comentariosCompletos.toString());
+        // -------------------------------------------------------------
+
         venta.setFechaVenta(dto.getFechaVenta() != null ? dto.getFechaVenta() : LocalDate.now());
         venta.setHoraVenta(dto.getHoraVenta() != null ? dto.getHoraVenta() : LocalTime.now());
 
@@ -174,13 +198,19 @@ public class ventaServicio {
         Long ventaId = ventaGuardada.getId();
 
         // ===================================================================
-        // 5.1 INSERTAR LOS PRODUCTOS Y SUS CANTIDADES REALES MANUALMENTE
+        // 5.1 INSERTAR SOLO LOS PRODUCTOS REGISTRADOS EN CATÁLOGO
         // ===================================================================
         String sqlInsertDetalle = "INSERT INTO venta_productos (registro_venta_id, producto_id, cantidad) VALUES (?, ?, ?)";
 
         try (Connection conn = dataSource.getConnection(); PreparedStatement pstmt = conn.prepareStatement(sqlInsertDetalle)) {
+            boolean hayProductosCatalogo = false;
 
             for (ProductoDTO prod : productos) {
+                // Si es producto rápido (no tiene ID de BD), lo saltamos para evitar NullPointerException o error de llave foránea
+                if (prod.getId() == null || prod.getId() <= 0) {
+                    continue;
+                }
+
                 pstmt.setLong(1, ventaId);
                 pstmt.setLong(2, prod.getId());
 
@@ -191,8 +221,12 @@ public class ventaServicio {
 
                 pstmt.setBigDecimal(3, cantidadReal);
                 pstmt.addBatch(); // Agrupamos para eficiencia
+                hayProductosCatalogo = true;
             }
-            pstmt.executeBatch(); // Ejecutamos todas las inserciones de golpe
+
+            if (hayProductosCatalogo) {
+                pstmt.executeBatch(); // Ejecutamos todas las inserciones de golpe solo si hubo productos de catálogo
+            }
 
         } catch (SQLException e) {
             throw new Exception("Error al guardar el detalle de productos con sus cantidades: " + e.getMessage());
