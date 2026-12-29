@@ -56,32 +56,57 @@ public class ConsultasVentasInterfice extends JPanel {
     private java.time.LocalDate fechaFinFiltroAbonos = null;
     private String filtroEstadoAbonos = "Todos";
 
+    private static final int TAMANO_LOTE = 300;
+
+    private int offsetVentas = 0;
+    private boolean cargandoVentas = false;
+    private boolean hayMasVentas = true;
+    private String ultimoFiltroVentas = "";
+
+    private int offsetAbonos = 0;
+    private boolean cargandoAbonos = false;
+    private boolean hayMasAbonos = true;
+    private String ultimoFiltroAbonos = "";
+
     @Autowired
     private DataSource dataSource;
 
     public ConsultasVentasInterfice() {
-        setLayout(new BorderLayout());
-        setBackground(new Color(245, 247, 250));
+        Color bgSuave = new Color(244, 246, 248);
+        Color headerBg = new Color(235, 239, 243);
+        Color headerBorde = new Color(208, 215, 222);
+        Color textoOscuro = new Color(31, 41, 55);
+        Color acentoTab = new Color(55, 65, 81);
 
-        // --- CABECERA PRINCIPAL ---
+        setLayout(new BorderLayout());
+        setBackground(bgSuave);
+
+        // --- CABECERA PRINCIPAL (TEMA SUAVE) ---
         JPanel panelCabecera = new JPanel(new BorderLayout());
-        panelCabecera.setBackground(new Color(24, 110, 201));
-        panelCabecera.setBorder(new EmptyBorder(14, 25, 14, 25));
+        panelCabecera.setBackground(headerBg);
+        panelCabecera.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, headerBorde),
+                new EmptyBorder(12, 25, 12, 25)
+        ));
 
         JLabel lblTitulo = new JLabel("Ventas");
         lblTitulo.setFont(new Font("Segoe UI", Font.BOLD, 20));
-        lblTitulo.setForeground(Color.WHITE);
+        lblTitulo.setForeground(textoOscuro);
         panelCabecera.add(lblTitulo, BorderLayout.WEST);
 
         JPanel panelHeaderRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         panelHeaderRight.setOpaque(false);
         panelCabecera.add(panelHeaderRight, BorderLayout.EAST);
 
-        // --- PESTAÑAS ---
+        // --- PESTAÑAS (ACENTO LOCAL) ---
         tabbedPane = new JTabbedPane();
         tabbedPane.setFont(new Font("Segoe UI", Font.BOLD, 14));
+        tabbedPane.setBackground(bgSuave);
+        tabbedPane.setForeground(textoOscuro);
         tabbedPane.setBorder(BorderFactory.createEmptyBorder());
-
+        tabbedPane.putClientProperty("JTabbedPane.tabType", "underlined");
+        tabbedPane.putClientProperty("JTabbedPane.underlineColor", acentoTab);
+        tabbedPane.putClientProperty("JTabbedPane.selectedForeground", textoOscuro);
         tabbedPane.addTab("  Consulta de Ventas  ", crearPanelVentas());
         tabbedPane.addTab("  Consulta de Abonos  ", crearPanelAbonos());
 
@@ -96,8 +121,10 @@ public class ConsultasVentasInterfice extends JPanel {
     }
 
     private JPanel crearPanelVentas() {
+        Color bgSuave = new Color(244, 246, 248);
+
         JPanel panel = new JPanel(new BorderLayout(15, 15));
-        panel.setBackground(new Color(245, 247, 250));
+        panel.setBackground(bgSuave);
         panel.setBorder(new EmptyBorder(20, 20, 20, 20));
 
         // --- BARRA DE FILTROS SUPERIOR OPTIMIZADA ---
@@ -122,7 +149,7 @@ public class ConsultasVentasInterfice extends JPanel {
             public void paintIcon(Component c, Graphics g, int x, int y) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(new Color(71, 85, 105)); // Color Slate-600
+                g2.setColor(new Color(71, 85, 105));
                 g2.setStroke(new BasicStroke(2.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 
                 g2.drawArc(x + 2, y + 2, 12, 12, 45, 270);
@@ -351,13 +378,16 @@ public class ConsultasVentasInterfice extends JPanel {
         dialog.setLayout(new BorderLayout());
         dialog.getRootPane().putClientProperty(FlatClientProperties.STYLE, "border:1,1,1,1,#CBD5E1,16,16");
 
-        // Cabecera superior
+        // Cabecera superior suave (armoniza con la barra principal)
         JPanel header = new JPanel(new BorderLayout());
-        header.setBackground(new Color(15, 23, 42));
-        header.setBorder(BorderFactory.createEmptyBorder(14, 20, 14, 20));
+        header.setBackground(new Color(235, 239, 243));
+        header.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(208, 215, 222)),
+                BorderFactory.createEmptyBorder(14, 20, 14, 20)
+        ));
         JLabel title = new JLabel("📅 Seleccionar Rango de Fechas para Consulta");
         title.setFont(new Font("Segoe UI", Font.BOLD, 15));
-        title.setForeground(Color.WHITE);
+        title.setForeground(new Color(31, 41, 55));
         header.add(title, BorderLayout.WEST);
         dialog.add(header, BorderLayout.NORTH);
 
@@ -393,7 +423,7 @@ public class ConsultasVentasInterfice extends JPanel {
         });
 
         JButton btnAplicar = new JButton("Aplicar Filtro");
-        btnAplicar.putClientProperty(FlatClientProperties.STYLE, "arc:10; background:#0284C7; foreground:#FFFFFF; borderWidth:0; margin:6,16,6,16");
+        btnAplicar.putClientProperty(FlatClientProperties.STYLE, "arc:10; background:#475569; foreground:#FFFFFF; borderWidth:0; margin:6,16,6,16");
         btnAplicar.setCursor(new Cursor(Cursor.HAND_CURSOR));
         btnAplicar.addActionListener(e -> {
             if (tempInicio[0].isAfter(tempFin[0])) {
@@ -417,8 +447,10 @@ public class ConsultasVentasInterfice extends JPanel {
     }
 
     private JPanel crearPanelAbonos() {
+        Color bgSuave = new Color(244, 246, 248);
+
         JPanel panel = new JPanel(new BorderLayout(15, 15));
-        panel.setBackground(new Color(245, 247, 250));
+        panel.setBackground(bgSuave);
         panel.setBorder(new EmptyBorder(20, 20, 20, 20));
 
         // --- PANEL SUPERIOR ---
@@ -441,13 +473,11 @@ public class ConsultasVentasInterfice extends JPanel {
             public void paintIcon(Component c, Graphics g, int x, int y) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(new Color(71, 85, 105)); // Color Slate-600
+                g2.setColor(new Color(71, 85, 105));
                 g2.setStroke(new BasicStroke(2.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 
-                // Arco de la flecha
                 g2.drawArc(x + 2, y + 2, 12, 12, 45, 270);
 
-                // Punta de la flecha
                 Path2D arrow = new Path2D.Float();
                 arrow.moveTo(x + 11, y + 1);
                 arrow.lineTo(x + 15, y + 3);
@@ -1100,235 +1130,124 @@ public class ConsultasVentasInterfice extends JPanel {
         dialogo.setVisible(true);
     }
 
-    private void cargarAbonosBD(String filtro) {
-        if (dataSource == null) {
-            return;
-        }
-        modeloAbonos.setRowCount(0);
-
-        // Consulta SQL usando estrictamente las variables de filtr pertenecientes a Abonos
-        StringBuilder sql = new StringBuilder(
-                "SELECT a.id, a.fecha_registro, a.monto, a.status, "
-                + "COALESCE(c.nombre, 'Cliente General') AS cliente_nombre, "
-                + "COALESCE(v.uuid_venta, 'Sin Venta Asociada') AS folio_venta "
-                + "FROM abonos a "
-                + "LEFT JOIN clientes c ON a.cliente_id = c.id "
-                + "LEFT JOIN ventas v ON a.venta_id = v.id "
-                + "WHERE 1=1 "
-        );
-
-        // 1. Filtro por estatus avanzado exclusivo de abonos
-        if (filtroEstadoAbonos != null && !filtroEstadoAbonos.equals("Todos")) {
-            sql.append("AND a.status = ? ");
-        }
-
-        // 2. Buscador por texto: ID de Abono, Nombre del Cliente o Folio de Venta
-        if (filtro != null && !filtro.isEmpty()) {
-            sql.append("AND (c.nombre LIKE ? OR CAST(a.id AS CHAR) LIKE ? OR v.uuid_venta LIKE ?) ");
-        }
-
-        // 3. Filtro por rango de fechas exclusivo de abonos
-        if (fechaInicioFiltroAbonos != null && fechaFinFiltroAbonos != null) {
-            sql.append("AND DATE(a.fecha_registro) BETWEEN ? AND ? ");
-        }
-
-        sql.append("ORDER BY a.id DESC LIMIT 300");
-
-        BigDecimal acumuladoAbonos = BigDecimal.ZERO;
-        int contadorAbonos = 0;
-
-        try (Connection conn = dataSource.getConnection(); PreparedStatement pstmt = conn.prepareStatement(sql.toString())) {
-            int index = 1;
-
-            // Asignación de parámetros en el mismo orden exacto en que se construyó el WHERE
-            if (filtroEstadoAbonos != null && !filtroEstadoAbonos.equals("Todos")) {
-                pstmt.setString(index++, filtroEstadoAbonos);
-            }
-            if (filtro != null && !filtro.isEmpty()) {
-                pstmt.setString(index++, "%" + filtro + "%");
-                pstmt.setString(index++, "%" + filtro + "%");
-                pstmt.setString(index++, "%" + filtro + "%");
-            }
-            if (fechaInicioFiltroAbonos != null && fechaFinFiltroAbonos != null) {
-                pstmt.setDate(index++, java.sql.Date.valueOf(fechaInicioFiltroAbonos));
-                pstmt.setDate(index++, java.sql.Date.valueOf(fechaFinFiltroAbonos));
-            }
-
-            try (ResultSet rs = pstmt.executeQuery()) {
-                while (rs.next()) {
-                    Long idAbono = rs.getLong("id");
-                    String fechaRegistro = rs.getString("fecha_registro");
-                    BigDecimal montoAbono = rs.getBigDecimal("monto");
-                    String statusAbono = rs.getString("status");
-                    if (statusAbono == null || statusAbono.isEmpty()) {
-                        statusAbono = "ACTIVO";
-                    }
-                    String clienteNombre = rs.getString("cliente_nombre");
-                    String folioVenta = rs.getString("folio_venta");
-
-                    boolean esCancelado = "CANCELADO".equalsIgnoreCase(statusAbono) || "CANCELADA".equalsIgnoreCase(statusAbono);
-
-                    // REGLA CONTABLE: Si está cancelado resta del acumulado, si está activo suma
-                    if (montoAbono != null) {
-                        if (esCancelado) {
-                            acumuladoAbonos = acumuladoAbonos.subtract(montoAbono);
-                        } else {
-                            acumuladoAbonos = acumuladoAbonos.add(montoAbono);
-                        }
-                    }
-
-                    // Agregamos la fila al modelo de la tabla de abonos
-                    modeloAbonos.addRow(new Object[]{
-                        idAbono,
-                        fechaRegistro != null ? fechaRegistro : "",
-                        clienteNombre,
-                        folioVenta,
-                        statusAbono,
-                        "$" + (montoAbono != null ? montoAbono.toPlainString() : "0.00")
-                    });
-
-                    contadorAbonos++;
-                }
-            }
-
-            // Actualizamos la etiqueta inferior de totales de abonos
-            lblTotalAbonosMonto.setText("Total Abonos Filtrados: $" + acumuladoAbonos.toPlainString());
-
-        } catch (SQLException e) {
-            System.err.println("Error al cargar abonos filtrados independientes: " + e.getMessage());
-        }
-    }
-
     private void dispararFiltroVentas() {
         String texto = txtBuscadorVentas.getText().trim();
-        cargarVentasPersonalizado(texto);
+        cargarVentasPersonalizado(texto, false);
     }
 
     private void cargarVentasPersonalizado(String filtro) {
-        if (dataSource == null) {
+        cargarVentasPersonalizado(filtro, false);
+    }
+
+    private void cargarVentasPersonalizado(String filtro, boolean append) {
+        if (dataSource == null || cargandoVentas) {
             return;
         }
-        modeloVentas.setRowCount(0);
 
-        StringBuilder sql = new StringBuilder(
-                "SELECT v.id, v.uuid_venta, v.fecha_venta, v.hora_venta, "
-                + "COALESCE(c.nombre, 'Público En General') AS cliente_nombre, "
-                + "v.tipo_pago, COALESCE(v.comentarios, '-') AS comentarios, v.total, v.status "
-                + "FROM ventas v LEFT JOIN clientes c ON v.cliente_id = c.id WHERE 1=1 "
-        );
+        cargandoVentas = true;
+        String filtroLimpio = filtro != null ? filtro : "";
 
-        // 1. Filtro por buscador (Folio, Cliente o ID)
-        if (filtro != null && !filtro.isEmpty()) {
-            sql.append("AND (v.uuid_venta LIKE ? OR c.nombre LIKE ? OR v.id LIKE ?) ");
+        if (!append) {
+            offsetVentas = 0;
+            hayMasVentas = true;
+            ultimoFiltroVentas = filtroLimpio;
+            modeloVentas.setRowCount(0);
         }
 
-        // 2. Filtro por rango de fechas
+        StringBuilder where = new StringBuilder("WHERE 1=1 ");
+        if (!filtroLimpio.isEmpty()) {
+            where.append("AND (v.uuid_venta LIKE ? OR c.nombre LIKE ? OR v.id LIKE ?) ");
+        }
         if (fechaInicioFiltro != null && fechaFinFiltro != null) {
-            sql.append("AND v.fecha_venta BETWEEN ? AND ? ");
+            where.append("AND v.fecha_venta BETWEEN ? AND ? ");
         }
-
-        // 3. Filtro por Crédito
         if (filtroCredito != null && !filtroCredito.equals("Todos")) {
             if (filtroCredito.equals("Sí")) {
-                sql.append("AND v.es_credito = 1 ");
+                where.append("AND v.es_credito = 1 ");
             } else {
-                sql.append("AND (v.es_credito = 0 OR v.es_credito IS NULL) ");
+                where.append("AND (v.es_credito = 0 OR v.es_credito IS NULL) ");
             }
         }
-
-        // 4. Filtro por Forma de Pago
         if (filtroFormaPago != null && !filtroFormaPago.equals("Todos")) {
-            sql.append("AND v.tipo_pago = ? ");
+            where.append("AND v.tipo_pago = ? ");
         }
-
-        // 5. Filtro por Estatus (ACTIVO / CANCELADO)
         if (filtroEstado != null && !filtroEstado.equals("Todos")) {
-            sql.append("AND v.status = ? ");
+            where.append("AND v.status = ? ");
         }
 
-        sql.append("ORDER BY v.id DESC LIMIT 300");
+        String sqlTotales = "SELECT COUNT(*) AS total_filas, "
+                + "COALESCE(SUM(CASE WHEN UPPER(COALESCE(v.status, 'ACTIVO')) IN ('CANCELADO', 'CANCELADA') "
+                + "THEN -COALESCE(v.total, 0) ELSE COALESCE(v.total, 0) END), 0) AS monto_neto "
+                + "FROM ventas v LEFT JOIN clientes c ON v.cliente_id = c.id " + where;
 
-        BigDecimal acumuladoTotal = BigDecimal.ZERO;
-        int contadorRegistros = 0;
+        String sqlDatos = "SELECT v.id, v.uuid_venta, v.fecha_venta, v.hora_venta, "
+                + "COALESCE(c.nombre, 'Público En General') AS cliente_nombre, "
+                + "v.tipo_pago, COALESCE(v.comentarios, '-') AS comentarios, v.total, v.status "
+                + "FROM ventas v LEFT JOIN clientes c ON v.cliente_id = c.id " + where
+                + "ORDER BY v.id DESC LIMIT ? OFFSET ?";
 
-        try (Connection conn = dataSource.getConnection(); PreparedStatement pstmt = conn.prepareStatement(sql.toString())) {
-            int index = 1;
-
-            // Asignación de parámetros estrictamente en el MISMO ORDEN de arriba:
-            // 1. Buscador (3 parámetros)
-            if (filtro != null && !filtro.isEmpty()) {
-                pstmt.setString(index++, "%" + filtro + "%");
-                pstmt.setString(index++, "%" + filtro + "%");
-                pstmt.setString(index++, "%" + filtro + "%");
-            }
-
-            // 2. Fechas (2 parámetros)
-            if (fechaInicioFiltro != null && fechaFinFiltro != null) {
-                pstmt.setDate(index++, java.sql.Date.valueOf(fechaInicioFiltro));
-                pstmt.setDate(index++, java.sql.Date.valueOf(fechaFinFiltro));
-            }
-
-            // 3. Crédito (0 parámetros, se inyecta directo en el SQL)
-            // 4. Forma de pago (1 parámetro)
-            if (filtroFormaPago != null && !filtroFormaPago.equals("Todos")) {
-                pstmt.setString(index++, filtroFormaPago);
-            }
-
-            // 5. Estatus (1 parámetro)
-            if (filtroEstado != null && !filtroEstado.equals("Todos")) {
-                pstmt.setString(index++, filtroEstado);
-            }
-
-            try (ResultSet rs = pstmt.executeQuery()) {
-                while (rs.next()) {
-                    Long idVenta = rs.getLong("id");
-                    BigDecimal montoVenta = rs.getBigDecimal("total");
-                    String statusVenta = rs.getString("status");
-                    if (statusVenta == null || statusVenta.isEmpty()) {
-                        statusVenta = "ACTIVO";
-                    }
-
-                    boolean esCancelado = "CANCELADO".equalsIgnoreCase(statusVenta) || "CANCELADA".equalsIgnoreCase(statusVenta);
-
-                    // REGLA CONTABLE: Si está activa se suma, si está cancelada se RESTA del total general
-                    if (montoVenta != null) {
-                        if (esCancelado) {
-                            acumuladoTotal = acumuladoTotal.subtract(montoVenta);
-                        } else {
-                            acumuladoTotal = acumuladoTotal.add(montoVenta);
+        try (Connection conn = dataSource.getConnection()) {
+            if (!append) {
+                try (PreparedStatement psTot = conn.prepareStatement(sqlTotales)) {
+                    int idx = enlazarParametrosVentas(psTot, filtroLimpio);
+                    try (ResultSet rsTot = psTot.executeQuery()) {
+                        if (rsTot.next()) {
+                            long totalRegistros = rsTot.getLong("total_filas");
+                            BigDecimal montoNeto = rsTot.getBigDecimal("monto_neto");
+                            lblCantidadRegistrosVentas.setText("Registros encontrados: " + totalRegistros);
+                            lblTotalVentasMonto.setText("Monto Total Filtrado: $"
+                                    + (montoNeto != null ? montoNeto.toPlainString() : "0.00"));
                         }
                     }
-
-                    String folio = rs.getString("uuid_venta");
-                    if (folio == null || folio.isEmpty()) {
-                        folio = String.valueOf(idVenta);
-                    }
-
-                    String fechaHora = rs.getDate("fecha_venta") + " " + rs.getTime("hora_venta");
-                    String tipoPago = rs.getString("tipo_pago");
-                    String cliente = rs.getString("cliente_nombre");
-                    String comentarios = rs.getString("comentarios");
-
-                    int filaActual = modeloVentas.getRowCount();
-                    tablaVentas.putClientProperty("id_venta_" + filaActual, idVenta);
-
-                    modeloVentas.addRow(new Object[]{
-                        new Object[]{folio, fechaHora, statusVenta},
-                        tipoPago,
-                        cliente,
-                        comentarios,
-                        "$" + (montoVenta != null ? montoVenta.toPlainString() : "0.00")
-                    });
-
-                    contadorRegistros++;
                 }
             }
 
-            lblCantidadRegistrosVentas.setText("Registros encontrados: " + contadorRegistros);
-            lblTotalVentasMonto.setText("Monto Total Filtrado: $" + acumuladoTotal.toPlainString());
+            int filasEnLote = 0;
+            try (PreparedStatement pstmt = conn.prepareStatement(sqlDatos)) {
+                int idx = enlazarParametrosVentas(pstmt, filtroLimpio);
+                pstmt.setInt(idx++, TAMANO_LOTE);
+                pstmt.setInt(idx, offsetVentas);
 
+                try (ResultSet rs = pstmt.executeQuery()) {
+                    while (rs.next()) {
+                        Long idVenta = rs.getLong("id");
+                        BigDecimal montoVenta = rs.getBigDecimal("total");
+                        String statusVenta = rs.getString("status");
+                        if (statusVenta == null || statusVenta.isEmpty()) {
+                            statusVenta = "ACTIVO";
+                        }
+
+                        String folio = rs.getString("uuid_venta");
+                        if (folio == null || folio.isEmpty()) {
+                            folio = String.valueOf(idVenta);
+                        }
+
+                        String fechaHora = rs.getDate("fecha_venta") + " " + rs.getTime("hora_venta");
+                        String tipoPago = rs.getString("tipo_pago");
+                        String cliente = rs.getString("cliente_nombre");
+                        String comentarios = rs.getString("comentarios");
+
+                        int filaActual = modeloVentas.getRowCount();
+                        tablaVentas.putClientProperty("id_venta_" + filaActual, idVenta);
+
+                        modeloVentas.addRow(new Object[]{
+                            new Object[]{folio, fechaHora, statusVenta},
+                            tipoPago,
+                            cliente,
+                            comentarios,
+                            "$" + (montoVenta != null ? montoVenta.toPlainString() : "0.00")
+                        });
+                        filasEnLote++;
+                    }
+                }
+            }
+
+            offsetVentas += filasEnLote;
+            hayMasVentas = (filasEnLote == TAMANO_LOTE);
         } catch (SQLException e) {
             System.err.println("Error al cargar ventas: " + e.getMessage());
+        } finally {
+            cargandoVentas = false;
         }
     }
 
@@ -1607,4 +1526,172 @@ public class ConsultasVentasInterfice extends JPanel {
 
         dialogoDetalle.setVisible(true);
     }
+
+    private void configurarScrollInfinitoVentas() {
+        JScrollPane scroll = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, tablaVentas);
+        if (scroll == null) {
+            return;
+        }
+        JScrollBar bar = scroll.getVerticalScrollBar();
+        bar.addAdjustmentListener(e -> {
+            if (e.getValueIsAdjusting() || cargandoVentas || !hayMasVentas) {
+                return;
+            }
+            int alcance = bar.getValue() + bar.getVisibleAmount();
+            if (alcance >= bar.getMaximum() - 80) {
+                cargarVentasPersonalizado(ultimoFiltroVentas, true);
+            }
+        });
+    }
+
+    private void configurarScrollInfinitoAbonos() {
+        JScrollPane scroll = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, tablaAbonos);
+        if (scroll == null) {
+            return;
+        }
+        JScrollBar bar = scroll.getVerticalScrollBar();
+        bar.addAdjustmentListener(e -> {
+            if (e.getValueIsAdjusting() || cargandoAbonos || !hayMasAbonos) {
+                return;
+            }
+            int alcance = bar.getValue() + bar.getVisibleAmount();
+            if (alcance >= bar.getMaximum() - 80) {
+                cargarAbonosBD(ultimoFiltroAbonos, true);
+            }
+        });
+    }
+
+    private int enlazarParametrosVentas(PreparedStatement pstmt, String filtro) throws SQLException {
+        int index = 1;
+        if (!filtro.isEmpty()) {
+            pstmt.setString(index++, "%" + filtro + "%");
+            pstmt.setString(index++, "%" + filtro + "%");
+            pstmt.setString(index++, "%" + filtro + "%");
+        }
+        if (fechaInicioFiltro != null && fechaFinFiltro != null) {
+            pstmt.setDate(index++, java.sql.Date.valueOf(fechaInicioFiltro));
+            pstmt.setDate(index++, java.sql.Date.valueOf(fechaFinFiltro));
+        }
+        if (filtroFormaPago != null && !filtroFormaPago.equals("Todos")) {
+            pstmt.setString(index++, filtroFormaPago);
+        }
+        if (filtroEstado != null && !filtroEstado.equals("Todos")) {
+            pstmt.setString(index++, filtroEstado);
+        }
+        return index;
+    }
+
+    private void cargarAbonosBD(String filtro) {
+        cargarAbonosBD(filtro, false);
+    }
+
+    private void cargarAbonosBD(String filtro, boolean append) {
+        if (dataSource == null || cargandoAbonos) {
+            return;
+        }
+
+        cargandoAbonos = true;
+        String filtroLimpio = filtro != null ? filtro : "";
+
+        if (!append) {
+            offsetAbonos = 0;
+            hayMasAbonos = true;
+            ultimoFiltroAbonos = filtroLimpio;
+            modeloAbonos.setRowCount(0);
+        }
+
+        StringBuilder where = new StringBuilder("WHERE 1=1 ");
+        if (filtroEstadoAbonos != null && !filtroEstadoAbonos.equals("Todos")) {
+            where.append("AND a.status = ? ");
+        }
+        if (!filtroLimpio.isEmpty()) {
+            where.append("AND (c.nombre LIKE ? OR CAST(a.id AS CHAR) LIKE ? OR v.uuid_venta LIKE ?) ");
+        }
+        if (fechaInicioFiltroAbonos != null && fechaFinFiltroAbonos != null) {
+            where.append("AND DATE(a.fecha_registro) BETWEEN ? AND ? ");
+        }
+
+        String sqlTotales = "SELECT COALESCE(SUM(CASE WHEN UPPER(COALESCE(a.status, 'ACTIVO')) IN ('CANCELADO', 'CANCELADA') "
+                + "THEN -COALESCE(a.monto, 0) ELSE COALESCE(a.monto, 0) END), 0) AS monto_neto "
+                + "FROM abonos a "
+                + "LEFT JOIN clientes c ON a.cliente_id = c.id "
+                + "LEFT JOIN ventas v ON a.venta_id = v.id " + where;
+
+        String sqlDatos = "SELECT a.id, a.fecha_registro, a.monto, a.status, "
+                + "COALESCE(c.nombre, 'Cliente General') AS cliente_nombre, "
+                + "COALESCE(v.uuid_venta, 'Sin Venta Asociada') AS folio_venta "
+                + "FROM abonos a "
+                + "LEFT JOIN clientes c ON a.cliente_id = c.id "
+                + "LEFT JOIN ventas v ON a.venta_id = v.id " + where
+                + "ORDER BY a.id DESC LIMIT ? OFFSET ?";
+
+        try (Connection conn = dataSource.getConnection()) {
+            if (!append) {
+                try (PreparedStatement psTot = conn.prepareStatement(sqlTotales)) {
+                    enlazarParametrosAbonos(psTot, filtroLimpio);
+                    try (ResultSet rsTot = psTot.executeQuery()) {
+                        if (rsTot.next()) {
+                            BigDecimal montoNeto = rsTot.getBigDecimal("monto_neto");
+                            lblTotalAbonosMonto.setText("Total Abonos Filtrados: $"
+                                    + (montoNeto != null ? montoNeto.toPlainString() : "0.00"));
+                        }
+                    }
+                }
+            }
+
+            int filasEnLote = 0;
+            try (PreparedStatement pstmt = conn.prepareStatement(sqlDatos)) {
+                int idx = enlazarParametrosAbonos(pstmt, filtroLimpio);
+                pstmt.setInt(idx++, TAMANO_LOTE);
+                pstmt.setInt(idx, offsetAbonos);
+
+                try (ResultSet rs = pstmt.executeQuery()) {
+                    while (rs.next()) {
+                        Long idAbono = rs.getLong("id");
+                        String fechaRegistro = rs.getString("fecha_registro");
+                        BigDecimal montoAbono = rs.getBigDecimal("monto");
+                        String statusAbono = rs.getString("status");
+                        if (statusAbono == null || statusAbono.isEmpty()) {
+                            statusAbono = "ACTIVO";
+                        }
+
+                        modeloAbonos.addRow(new Object[]{
+                            idAbono,
+                            fechaRegistro != null ? fechaRegistro : "",
+                            rs.getString("cliente_nombre"),
+                            rs.getString("folio_venta"),
+                            statusAbono,
+                            "$" + (montoAbono != null ? montoAbono.toPlainString() : "0.00")
+                        });
+                        filasEnLote++;
+                    }
+                }
+            }
+
+            offsetAbonos += filasEnLote;
+            hayMasAbonos = (filasEnLote == TAMANO_LOTE);
+        } catch (SQLException e) {
+            System.err.println("Error al cargar abonos filtrados independientes: " + e.getMessage());
+        } finally {
+            cargandoAbonos = false;
+        }
+    }
+
+    private int enlazarParametrosAbonos(PreparedStatement pstmt, String filtro) throws SQLException {
+        int index = 1;
+        if (filtroEstadoAbonos != null && !filtroEstadoAbonos.equals("Todos")) {
+            pstmt.setString(index++, filtroEstadoAbonos);
+        }
+        if (!filtro.isEmpty()) {
+            pstmt.setString(index++, "%" + filtro + "%");
+            pstmt.setString(index++, "%" + filtro + "%");
+            pstmt.setString(index++, "%" + filtro + "%");
+        }
+        if (fechaInicioFiltroAbonos != null && fechaFinFiltroAbonos != null) {
+            pstmt.setDate(index++, java.sql.Date.valueOf(fechaInicioFiltroAbonos));
+            pstmt.setDate(index++, java.sql.Date.valueOf(fechaFinFiltroAbonos));
+        }
+        return index;
+    }
+
 }

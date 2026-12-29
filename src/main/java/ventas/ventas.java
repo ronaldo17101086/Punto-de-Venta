@@ -1467,7 +1467,7 @@ public class ventas extends JPanel {
         dialogoTicketCotizacion.toFront();
     }
 
-   public void refrescarTicketCotizacion() {
+    public void refrescarTicketCotizacion() {
         if (visorTicketCotizacion == null) {
             return;
         }
@@ -1488,7 +1488,7 @@ public class ventas extends JPanel {
         StringBuilder filasHtml = new StringBuilder();
         if (items.isEmpty()) {
             filasHtml.append("<tr><td colspan='2' style='text-align:center;color:#64748b;padding:18px 0;'>")
-                     .append("El carrito está vacío</td></tr>");
+                    .append("El carrito está vacío</td></tr>");
         } else {
             for (DatosItemTicket d : items) {
                 totalArticulos++;
@@ -1504,23 +1504,23 @@ public class ventas extends JPanel {
                         : String.format(java.util.Locale.US, "%.0f pza", d.cantidad);
 
                 filasHtml.append("<tr>")
-                         .append("<td style='padding:8px 4px 6px 0;border-bottom:1px dashed #cbd5e1;vertical-align:top;'>")
-                         .append("<div style='font-size:12.5px;font-weight:700;color:#0f172a;'>")
-                         .append(escaparHtml(d.nombre))
-                         .append("</div>")
-                         .append("<div style='font-size:10.5px;color:#64748b;margin-top:2px;'>")
-                         .append(cantFmt)
-                         .append(" &times; $")
-                         .append(String.format(java.util.Locale.US, "%.2f", d.precioUnitario))
-                         .append(" &nbsp;<span style='").append(badgeStyle)
-                         .append("padding:1px 5px;font-size:9.5px;font-weight:700;'>")
-                         .append(tipoTexto)
-                         .append("</span></div>")
-                         .append("</td>")
-                         .append("<td style='padding:8px 0 6px 6px;border-bottom:1px dashed #cbd5e1;text-align:right;vertical-align:top;font-size:12.5px;font-weight:700;color:#0f172a;white-space:nowrap;'>")
-                         .append("$").append(String.format(java.util.Locale.US, "%.2f", d.importe))
-                         .append("</td>")
-                         .append("</tr>");
+                        .append("<td style='padding:8px 4px 6px 0;border-bottom:1px dashed #cbd5e1;vertical-align:top;'>")
+                        .append("<div style='font-size:12.5px;font-weight:700;color:#0f172a;'>")
+                        .append(escaparHtml(d.nombre))
+                        .append("</div>")
+                        .append("<div style='font-size:10.5px;color:#64748b;margin-top:2px;'>")
+                        .append(cantFmt)
+                        .append(" &times; $")
+                        .append(String.format(java.util.Locale.US, "%.2f", d.precioUnitario))
+                        .append(" &nbsp;<span style='").append(badgeStyle)
+                        .append("padding:1px 5px;font-size:9.5px;font-weight:700;'>")
+                        .append(tipoTexto)
+                        .append("</span></div>")
+                        .append("</td>")
+                        .append("<td style='padding:8px 0 6px 6px;border-bottom:1px dashed #cbd5e1;text-align:right;vertical-align:top;font-size:12.5px;font-weight:700;color:#0f172a;white-space:nowrap;'>")
+                        .append("$").append(String.format(java.util.Locale.US, "%.2f", d.importe))
+                        .append("</td>")
+                        .append("</tr>");
             }
         }
 
@@ -1534,12 +1534,12 @@ public class ventas extends JPanel {
 
         String bloqueComentario = comentario.isEmpty() ? ""
                 : "<div style='margin-top:8px;padding:6px 8px;background:#eef2f6;border-left:3px solid #64748b;font-size:11px;color:#334155;'>"
-                  + "<b>Nota:</b> " + escaparHtml(comentario) + "</div>";
+                + "<b>Nota:</b> " + escaparHtml(comentario) + "</div>";
 
         String html = "<html><body style='font-family:Consolas,\"Segoe UI\",monospace;margin:0;padding:0;color:#1e293b;'>"
                 + "<div style='background:#f8fafc;border:1px solid #cbd5e1;padding:14px;'>"
                 + "<div style='text-align:center;border-bottom:1px dashed #94a3b8;padding-bottom:8px;'>"
-                + "<div style='font-size:15px;font-weight:800;color:#0f172a;'>CHANCUELLAR POS</div>"
+                + "<div style='font-size:15px;font-weight:800;color:#0f172a;'>CHANCUELLAR</div>"
                 + "<div style='font-size:10.5px;color:#64748b;'>COTIZACIÓN / TICKET PRELIMINAR</div>"
                 + "<div style='font-size:10px;color:#64748b;margin-top:2px;'>" + escaparHtml(fechaHora) + "</div>"
                 + "</div>"

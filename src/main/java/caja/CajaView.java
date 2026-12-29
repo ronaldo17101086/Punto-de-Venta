@@ -42,7 +42,7 @@ public class CajaView extends JFrame {
     }
 
     private void configurarVentana() {
-        setTitle("Sistema de Gestión de Caja Pro");
+        setTitle("Corte de Caja");
         setSize(1100, 700); // Reducido para adaptarse perfecto a pantallas menores
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setLocationRelativeTo(null);
