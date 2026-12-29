@@ -561,7 +561,8 @@ public class ventas extends JPanel {
 
         // --- 3. PANEL CHECKOUT ---
         JPanel panelCheckout = new JPanel(new BorderLayout());
-        panelCheckout.setPreferredSize(new Dimension(390, 0));
+        panelCheckout.setPreferredSize(new Dimension(445, 0));
+        panelCheckout.setMinimumSize(new Dimension(410, 0));
         panelCheckout.setBackground(surfaceSoft);
         panelCheckout.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, borderSoft));
 
@@ -601,6 +602,43 @@ public class ventas extends JPanel {
                 btnFinalizar.setEnabled(false);
             }
         });
+
+        // Barra superior discreta del carrito con botón para vaciar
+        JPanel headerCarrito = new JPanel(new BorderLayout());
+        headerCarrito.setBackground(surfaceSoft);
+        headerCarrito.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, borderSoft),
+                BorderFactory.createEmptyBorder(10, 14, 10, 14)
+        ));
+
+        JLabel lblTituloCarrito = new JLabel("Carrito");
+        lblTituloCarrito.setFont(new Font("Segoe UI Semibold", Font.PLAIN, 14));
+        lblTituloCarrito.setForeground(textDark);
+
+        JButton btnVaciarCarrito = new JButton("🗑");
+        btnVaciarCarrito.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 12));
+        btnVaciarCarrito.setForeground(new Color(185, 28, 28));
+        btnVaciarCarrito.setBackground(surfaceSoft);
+        btnVaciarCarrito.setFocusPainted(false);
+        btnVaciarCarrito.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btnVaciarCarrito.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(254, 202, 202), 1, true),
+                BorderFactory.createEmptyBorder(4, 10, 4, 10)
+        ));
+        btnVaciarCarrito.addActionListener(e -> {
+            if (panelCarritoContenedor.getComponentCount() == 0) {
+                return;
+            }
+            panelCarritoContenedor.removeAll();
+            panelCarritoContenedor.revalidate();
+            panelCarritoContenedor.repaint();
+            lblSubtotal.setText("$ 0.00");
+            lblIVA.setText("$ 0.00");
+            btnFinalizar.setText("$ 0.00 MXN");
+        });
+
+        headerCarrito.add(lblTituloCarrito, BorderLayout.WEST);
+        headerCarrito.add(btnVaciarCarrito, BorderLayout.EAST);
 
         panelCarritoContenedor = new JPanel();
         panelCarritoContenedor.setLayout(new BoxLayout(panelCarritoContenedor, BoxLayout.Y_AXIS));
@@ -654,7 +692,12 @@ public class ventas extends JPanel {
         pPieVenta.add(tIva, g);
         pPieVenta.add(lblIVA, g);
 
-        panelCheckout.add(scrollCarrito, BorderLayout.CENTER);
+        JPanel centroCarrito = new JPanel(new BorderLayout());
+        centroCarrito.setBackground(surfaceSoft);
+        centroCarrito.add(headerCarrito, BorderLayout.NORTH);
+        centroCarrito.add(scrollCarrito, BorderLayout.CENTER);
+
+        panelCheckout.add(centroCarrito, BorderLayout.CENTER);
         panelCheckout.add(pPieVenta, BorderLayout.SOUTH);
         panelCheckout.add(btnFinalizar, BorderLayout.PAGE_END);
 

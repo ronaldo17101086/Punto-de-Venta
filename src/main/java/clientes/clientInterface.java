@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.awt.event.ActionEvent;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -36,83 +37,125 @@ public class clientInterface extends JPanel {
     }
 
     @jakarta.annotation.PostConstruct
-    public void init() {
+public void init() {
         setLayout(new BorderLayout(0, 15));
         setBackground(new Color(235, 238, 242));
         setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
 
-        // ===== ENCABEZADO SUPERIOR UNIFICADO (GRIDBAGLAYOUT AVANZADO) =====
+        // ===== ENCABEZADO SUPERIOR UNIFICADO (BUSCADOR ADAPTABLE ENTRE CLIENTES Y BOTONES) =====
         JPanel topPanel = new JPanel(new GridBagLayout());
         topPanel.setOpaque(false);
         GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridy = 0;
+        gbc.anchor = GridBagConstraints.CENTER;
 
-        // 1. TÍTULO "CLIENTES"
         JLabel lblTitulo = new JLabel("Clientes");
         lblTitulo.setFont(new Font("Segoe UI", Font.BOLD, 22));
         lblTitulo.setForeground(new Color(28, 35, 49));
-
         gbc.gridx = 0;
-        gbc.gridy = 0;
         gbc.weightx = 0.0;
-        gbc.anchor = GridBagConstraints.WEST;
-        gbc.insets = new Insets(0, 0, 10, 15);
+        gbc.fill = GridBagConstraints.NONE;
+        gbc.insets = new Insets(0, 0, 0, 16);
         topPanel.add(lblTitulo, gbc);
 
-        // 2. BUSCADOR (Flexible, ocupa el espacio central de la primera fila)
+        // Buscador adaptable (estilo catálogo suave, sin marco brillante, X con foco conservado)
         txtBuscar = new JTextField();
-        txtBuscar.setFont(new Font("Segoe UI Emoji", Font.PLAIN, 14));
-        txtBuscar.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "🔍 Buscar cliente por nombre o teléfono...");
-        txtBuscar.putClientProperty(FlatClientProperties.STYLE, "arc: 18; margin: 4, 12, 4, 12");
-        txtBuscar.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
-        txtBuscar.setPreferredSize(new Dimension(320, 38));
+        txtBuscar.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        txtBuscar.setPreferredSize(new Dimension(260, 36));
+        txtBuscar.setMinimumSize(new Dimension(160, 36));
+        txtBuscar.setMaximumSize(new Dimension(Integer.MAX_VALUE, 36));
+        txtBuscar.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Buscar cliente");
+        txtBuscar.putClientProperty(FlatClientProperties.TEXT_FIELD_LEADING_ICON,
+                new com.formdev.flatlaf.icons.FlatSearchIcon());
+        txtBuscar.putClientProperty(FlatClientProperties.STYLE,
+                "arc: 10;"
+                + "margin: 2, 10, 2, 6;"
+                + "background: #EEF1F5;"
+                + "foreground: #1E293B;"
+                + "placeholderForeground: #64748B;"
+                + "borderWidth: 1;"
+                + "borderColor: #CBD5E1;"
+                + "focusedBackground: #FFFFFF;"
+                + "focusedBorderColor: #94A3B8;"
+                + "focusWidth: 0;"
+                + "innerFocusWidth: 0");
 
-        txtBuscar.addActionListener(e -> filtrarClientesTabla());
-        txtBuscar.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-            public void insertUpdate(javax.swing.event.DocumentEvent e) {
-                filtrarClientesTabla();
-            }
+        JButton btnLimpiarBuscar = new JButton("✕");
+        btnLimpiarBuscar.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        btnLimpiarBuscar.setForeground(new Color(100, 116, 139));
+        btnLimpiarBuscar.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btnLimpiarBuscar.setFocusable(false);
+        btnLimpiarBuscar.setToolTipText("Limpiar búsqueda");
+        btnLimpiarBuscar.putClientProperty(FlatClientProperties.STYLE,
+                "background: null; borderWidth: 0; margin: 0, 4, 0, 4; hoverForeground: #0F172A;");
+        btnLimpiarBuscar.setVisible(false);
 
-            public void removeUpdate(javax.swing.event.DocumentEvent e) {
-                filtrarClientesTabla();
-            }
+        btnLimpiarBuscar.addActionListener(e -> {
+            txtBuscar.setText("");
+            btnLimpiarBuscar.setVisible(false);
+            txtBuscar.requestFocusInWindow();
+        });
 
-            public void changedUpdate(javax.swing.event.DocumentEvent e) {
-                filtrarClientesTabla();
+        txtBuscar.putClientProperty(FlatClientProperties.TEXT_FIELD_TRAILING_COMPONENT, btnLimpiarBuscar);
+        txtBuscar.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, false);
+
+        txtBuscar.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke("ESCAPE"), "limpiarBuscar");
+        txtBuscar.getActionMap().put("limpiarBuscar", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                if (!txtBuscar.getText().isEmpty()) {
+                    txtBuscar.setText("");
+                    btnLimpiarBuscar.setVisible(false);
+                    txtBuscar.requestFocusInWindow();
+                }
             }
         });
 
+        txtBuscar.addActionListener(e -> filtrarClientesTabla());
+        txtBuscar.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            private void actualizar() {
+                btnLimpiarBuscar.setVisible(!txtBuscar.getText().isEmpty());
+                filtrarClientesTabla();
+            }
+
+            @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { actualizar(); }
+            @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { actualizar(); }
+            @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { actualizar(); }
+        });
+
         gbc.gridx = 1;
-        gbc.gridy = 0;
         gbc.weightx = 1.0;
         gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.insets = new Insets(0, 0, 10, 0);
+        gbc.insets = new Insets(0, 0, 0, 14);
         topPanel.add(txtBuscar, gbc);
 
-        // 3. PANEL DE ACCIONES (TODOS LOS BOTONES COMPACTOS EN LA FILA INFERIOR)
-        JPanel actionPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
-        actionPanel.setOpaque(false);
+        JPanel rightToolbar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        rightToolbar.setOpaque(false);
 
-        // Tamaños optimizados para que nunca se oculten ni se amontonen
-        JButton btnActualizar = crearBotonAccion("🔄 Actualizar", new Color(108, 117, 125), new Dimension(100, 36), e -> cargarDatosTabla());
-        JButton btnAbono = crearBotonAccion("💳 Abonar / Dev.", new Color(23, 162, 184), new Dimension(135, 36), e -> abrirModalAbono());
-        JButton btnEditar = crearBotonAccion("✏️ Editar", new Color(255, 193, 7), new Color(40, 40, 40), new Dimension(85, 36), e -> abrirModalEditarCliente());
-        JButton btnEliminar = crearBotonAccion("🗑️ Eliminar", new Color(220, 53, 69), new Dimension(95, 36), e -> eliminarClienteSeleccionado());
-        JButton btnNuevo = crearBotonAccion("➕ Nuevo", new Color(32, 201, 151), new Dimension(105, 36), e -> abrirModalNuevoCliente());
+        Font fuenteBoton = new Font("Segoe UI", Font.BOLD, 12);
+        JButton btnActualizar = crearBotonAccion("Actualizar", new Color(100, 116, 139), new Dimension(102, 36), e -> cargarDatosTabla());
+        JButton btnAbono = crearBotonAccion("Abonar / Dev.", new Color(14, 116, 144), new Dimension(128, 36), e -> abrirModalAbono());
+        JButton btnEditar = crearBotonAccion("Editar", new Color(217, 119, 6), Color.WHITE, new Dimension(86, 36), e -> abrirModalEditarCliente());
+        JButton btnEliminar = crearBotonAccion("Eliminar", new Color(185, 28, 28), new Dimension(96, 36), e -> eliminarClienteSeleccionado());
+        JButton btnNuevo = crearBotonAccion("+ Nuevo", new Color(5, 150, 105), new Dimension(96, 36), e -> abrirModalNuevoCliente());
 
-        actionPanel.add(btnActualizar);
-        actionPanel.add(btnAbono);
-        actionPanel.add(btnEditar);
-        actionPanel.add(btnEliminar);
-        actionPanel.add(btnNuevo);
+        for (JButton b : new JButton[]{btnActualizar, btnAbono, btnEditar, btnEliminar, btnNuevo}) {
+            b.setFont(fuenteBoton);
+            b.setFocusPainted(false);
+            b.putClientProperty(FlatClientProperties.STYLE, "arc: 10; borderWidth: 0; focusWidth: 0");
+        }
 
-        gbc.gridx = 0;
-        gbc.gridy = 1;
-        gbc.gridwidth = 2; // Ocupa todo el ancho debajo del título y buscador, alineado a la derecha perfectamente
-        gbc.weightx = 1.0;
+        rightToolbar.add(btnActualizar);
+        rightToolbar.add(btnAbono);
+        rightToolbar.add(btnEditar);
+        rightToolbar.add(btnEliminar);
+        rightToolbar.add(btnNuevo);
+
+        gbc.gridx = 2;
+        gbc.weightx = 0.0;
         gbc.fill = GridBagConstraints.NONE;
-        gbc.anchor = GridBagConstraints.EAST;
         gbc.insets = new Insets(0, 0, 0, 0);
-        topPanel.add(actionPanel, gbc);
+        topPanel.add(rightToolbar, gbc);
 
         add(topPanel, BorderLayout.NORTH);
 
@@ -134,7 +177,7 @@ public class clientInterface extends JPanel {
 
         centerPanel.add(statsPanel, BorderLayout.NORTH);
 
-        // ===== TABLA DE CLIENTES =====
+        // ===== TABLA DE CLIENTES (ESTILO PRO CON AVATARES, BADGES Y BARRA DE CRÉDITO) =====
         String[] columnas = {
             "ID",
             "Nombre",
@@ -153,29 +196,305 @@ public class clientInterface extends JPanel {
         };
 
         tableClientes = new JTable(tableModel);
-        tableClientes.setRowHeight(35);
+        tableClientes.setRowHeight(50);
+        tableClientes.setShowVerticalLines(false);
+        tableClientes.setShowHorizontalLines(true);
+        tableClientes.setGridColor(new Color(226, 232, 240));
+        tableClientes.setIntercellSpacing(new Dimension(0, 1));
+        tableClientes.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        tableClientes.setSelectionBackground(new Color(219, 234, 254));
+        tableClientes.setSelectionForeground(new Color(15, 23, 42));
+        tableClientes.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        tableClientes.setFillsViewportHeight(true);
+        tableClientes.setAutoResizeMode(JTable.AUTO_RESIZE_SUBSEQUENT_COLUMNS);
+
+        javax.swing.table.JTableHeader header = tableClientes.getTableHeader();
+        header.setPreferredSize(new Dimension(0, 42));
+        header.setReorderingAllowed(false);
+        header.setDefaultRenderer(new javax.swing.table.TableCellRenderer() {
+            @Override
+            public java.awt.Component getTableCellRendererComponent(JTable table, Object value,
+                    boolean isSelected, boolean hasFocus, int row, int column) {
+                JLabel lbl = new JLabel(value == null ? "" : value.toString().toUpperCase());
+                lbl.setOpaque(true);
+                lbl.setBackground(new Color(248, 250, 252));
+                lbl.setForeground(new Color(100, 116, 139));
+                lbl.setFont(new Font("Segoe UI Semibold", Font.PLAIN, 11));
+                lbl.setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(203, 213, 225)),
+                        BorderFactory.createEmptyBorder(0, 12, 0, 12)
+                ));
+                if (column == 0) {
+                    lbl.setHorizontalAlignment(SwingConstants.CENTER);
+                } else if (column >= 3 && column <= 5) {
+                    lbl.setHorizontalAlignment(SwingConstants.RIGHT);
+                } else {
+                    lbl.setHorizontalAlignment(SwingConstants.LEFT);
+                }
+                return lbl;
+            }
+        });
+
+        final int[] filaHover = {-1};
+        tableClientes.addMouseMotionListener(new java.awt.event.MouseMotionAdapter() {
+            @Override
+            public void mouseMoved(java.awt.event.MouseEvent e) {
+                int row = tableClientes.rowAtPoint(e.getPoint());
+                if (row != filaHover[0]) {
+                    filaHover[0] = row;
+                    tableClientes.repaint();
+                }
+            }
+        });
 
         tableClientes.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseExited(java.awt.event.MouseEvent e) {
+                filaHover[0] = -1;
+                tableClientes.repaint();
+            }
+
             @Override
             public void mouseClicked(java.awt.event.MouseEvent e) {
                 if (e.getClickCount() == 2) {
                     int fila = tableClientes.getSelectedRow();
                     if (fila != -1) {
-                        String nombreCliente = (String) tableModel.getValueAt(fila, 1);
-                        String detalleCompleto = (String) tableModel.getValueAt(fila, 6);
+                        int modelRow = tableClientes.convertRowIndexToModel(fila);
+                        String nombreCliente = String.valueOf(tableModel.getValueAt(modelRow, 1));
+                        String detalleCompleto = String.valueOf(tableModel.getValueAt(modelRow, 6));
                         mostrarDialogoDetalleEnvases(nombreCliente, detalleCompleto);
                     }
                 }
             }
         });
 
+        tableClientes.setDefaultRenderer(Object.class, new javax.swing.table.TableCellRenderer() {
+            @Override
+            public java.awt.Component getTableCellRendererComponent(JTable table, Object value,
+                    boolean isSelected, boolean hasFocus, int row, int column) {
+                String texto = value == null ? "" : value.toString();
+
+                Color bg;
+                if (isSelected) {
+                    bg = new Color(219, 234, 254);
+                } else if (row == filaHover[0]) {
+                    bg = new Color(241, 245, 249);
+                } else {
+                    bg = (row % 2 == 0) ? Color.WHITE : new Color(250, 251, 253);
+                }
+
+                if (column == 1) {
+                    return new JPanel() {
+                        {
+                            setOpaque(true);
+                            setBackground(bg);
+                            setLayout(new BorderLayout(10, 0));
+                            setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 12));
+                        }
+
+                        @Override
+                        protected void paintComponent(Graphics g) {
+                            super.paintComponent(g);
+                            Graphics2D g2 = (Graphics2D) g.create();
+                            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+                            int size = 30;
+                            int x = 12;
+                            int y = (getHeight() - size) / 2;
+                            int hash = Math.abs(texto.hashCode());
+                            Color[] paleta = {
+                                new Color(219, 234, 254), new Color(209, 250, 229),
+                                new Color(254, 243, 199), new Color(224, 231, 255)
+                            };
+                            Color[] textoPaleta = {
+                                new Color(29, 78, 216), new Color(4, 120, 87),
+                                new Color(180, 83, 9), new Color(67, 56, 202)
+                            };
+                            int idx = hash % paleta.length;
+
+                            g2.setColor(paleta[idx]);
+                            g2.fillOval(x, y, size, size);
+
+                            String iniciales = obtenerIniciales(texto);
+                            g2.setColor(textoPaleta[idx]);
+                            g2.setFont(new Font("Segoe UI", Font.BOLD, 11));
+                            FontMetrics fm = g2.getFontMetrics();
+                            g2.drawString(iniciales,
+                                    x + (size - fm.stringWidth(iniciales)) / 2,
+                                    y + ((size + fm.getAscent() - fm.getDescent()) / 2));
+
+                            g2.setColor(new Color(15, 23, 42));
+                            g2.setFont(new Font("Segoe UI Semibold", Font.PLAIN, 13));
+                            String nombreCorto = fmTextFit(g2, texto, getWidth() - (x + size + 22));
+                            g2.drawString(nombreCorto, x + size + 10, (getHeight() + g2.getFontMetrics().getAscent() - g2.getFontMetrics().getDescent()) / 2);
+                            g2.dispose();
+                        }
+                    };
+                }
+
+                if (column == 4) {
+                    double monto = parsearMonto(texto);
+                    boolean tieneDeuda = monto > 0.009;
+                    return new JPanel() {
+                        {
+                            setOpaque(true);
+                            setBackground(bg);
+                            setLayout(new GridBagLayout());
+                        }
+
+                        @Override
+                        protected void paintComponent(Graphics g) {
+                            super.paintComponent(g);
+                            Graphics2D g2 = (Graphics2D) g.create();
+                            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+                            String label = tieneDeuda ? texto : "Al corriente";
+                            g2.setFont(new Font("Consolas", Font.BOLD, 12));
+                            FontMetrics fm = g2.getFontMetrics();
+                            int pillW = fm.stringWidth(label) + 20;
+                            int pillH = 26;
+                            int x = getWidth() - pillW - 12;
+                            int y = (getHeight() - pillH) / 2;
+
+                            g2.setColor(tieneDeuda ? new Color(254, 226, 226) : new Color(220, 252, 231));
+                            g2.fillRoundRect(x, y, pillW, pillH, 999, 999);
+
+                            g2.setColor(tieneDeuda ? new Color(185, 28, 28) : new Color(21, 128, 61));
+                            g2.drawString(label, x + 10, y + ((pillH + fm.getAscent() - fm.getDescent()) / 2));
+                            g2.dispose();
+                        }
+                    };
+                }
+
+                if (column == 5) {
+                    int modelRow = table.convertRowIndexToModel(row);
+                    double limite = parsearMonto(String.valueOf(tableModel.getValueAt(modelRow, 3)));
+                    double disp = parsearMonto(texto);
+                    double ratio = limite > 0 ? Math.max(0.0, Math.min(1.0, disp / limite)) : 0.0;
+
+                    return new JPanel() {
+                        {
+                            setOpaque(true);
+                            setBackground(bg);
+                        }
+
+                        @Override
+                        protected void paintComponent(Graphics g) {
+                            super.paintComponent(g);
+                            Graphics2D g2 = (Graphics2D) g.create();
+                            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+                            g2.setFont(new Font("Consolas", Font.BOLD, 13));
+                            FontMetrics fm = g2.getFontMetrics();
+                            g2.setColor(disp > 0.009 ? new Color(21, 128, 61) : new Color(100, 116, 139));
+                            int textX = getWidth() - fm.stringWidth(texto) - 12;
+                            g2.drawString(texto, textX, 22);
+
+                            int barW = Math.min(110, getWidth() - 24);
+                            int barX = getWidth() - barW - 12;
+                            int barY = 31;
+                            g2.setColor(new Color(226, 232, 240));
+                            g2.fillRoundRect(barX, barY, barW, 5, 5, 5);
+                            g2.setColor(ratio > 0.25 ? new Color(16, 185, 129) : new Color(245, 158, 11));
+                            g2.fillRoundRect(barX, barY, (int) (barW * ratio), 5, 5, 5);
+                            g2.dispose();
+                        }
+                    };
+                }
+
+                JLabel lbl = new JLabel(texto);
+                lbl.setOpaque(true);
+                lbl.setBackground(bg);
+                lbl.setForeground(isSelected ? new Color(15, 23, 42) : new Color(30, 41, 59));
+                lbl.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 12));
+                lbl.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+
+                if (column == 0) {
+                    lbl.setHorizontalAlignment(SwingConstants.CENTER);
+                    lbl.setForeground(isSelected ? new Color(15, 23, 42) : new Color(100, 116, 139));
+                } else if (column == 2) {
+                    if (texto.isBlank()) {
+                        lbl.setText("—");
+                        lbl.setForeground(new Color(148, 163, 184));
+                    }
+                } else if (column == 3) {
+                    lbl.setHorizontalAlignment(SwingConstants.RIGHT);
+                    lbl.setFont(new Font("Consolas", Font.PLAIN, 13));
+                } else if (column == 6) {
+                    if (texto.isBlank() || texto.equalsIgnoreCase("Sin productos prestados")) {
+                        lbl.setText("Sin productos prestados");
+                        lbl.setForeground(new Color(148, 163, 184));
+                        lbl.setFont(new Font("Segoe UI", Font.ITALIC, 12));
+                    } else if (!isSelected) {
+                        lbl.setForeground(new Color(3, 105, 161));
+                    }
+                }
+                return lbl;
+            }
+        });
+
+        int[] anchos = {65, 220, 125, 125, 150, 155, 230};
+        for (int i = 0; i < anchos.length && i < tableClientes.getColumnModel().getColumnCount(); i++) {
+            javax.swing.table.TableColumn col = tableClientes.getColumnModel().getColumn(i);
+            col.setPreferredWidth(anchos[i]);
+            if (i == 0) {
+                col.setMinWidth(55);
+                col.setMaxWidth(85);
+            }
+        }
+
         JScrollPane scrollPane = new JScrollPane(tableClientes);
-        scrollPane.putClientProperty(FlatClientProperties.STYLE, "arc:10");
+        scrollPane.getViewport().setBackground(Color.WHITE);
+        scrollPane.setBorder(BorderFactory.createLineBorder(new Color(203, 213, 225), 1));
         centerPanel.add(scrollPane, BorderLayout.CENTER);
 
         add(centerPanel, BorderLayout.CENTER);
 
         cargarDatosTabla();
+    }
+
+    private double parsearMonto(String texto) {
+        if (texto == null || texto.isBlank()) {
+            return 0.0;
+        }
+        String limpio = texto.replaceAll("[^0-9.-]", "");
+        try {
+            return Double.parseDouble(limpio);
+        } catch (NumberFormatException ex) {
+            return 0.0;
+        }
+    }
+
+    private String obtenerIniciales(String nombre) {
+        if (nombre == null || nombre.isBlank()) {
+            return "?";
+        }
+        String[] partes = nombre.trim().split("\\s+");
+        if (partes.length == 1) {
+            return partes[0].substring(0, Math.min(2, partes[0].length())).toUpperCase();
+        }
+        return ("" + partes[0].charAt(0) + partes[partes.length - 1].charAt(0)).toUpperCase();
+    }
+
+    private String fmTextFit(Graphics2D g2, String texto, int maxWidth) {
+        if (maxWidth <= 20) {
+            return texto;
+        }
+        FontMetrics fm = g2.getFontMetrics();
+        if (fm.stringWidth(texto) <= maxWidth) {
+            return texto;
+        }
+        String ellipsis = "…";
+        int avail = maxWidth - fm.stringWidth(ellipsis);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < texto.length(); i++) {
+            sb.append(texto.charAt(i));
+            if (fm.stringWidth(sb.toString()) > avail) {
+                sb.deleteCharAt(sb.length() - 1);
+                break;
+            }
+        }
+        return sb + ellipsis;
     }
 
 // Método auxiliar seguro para la creación de botones

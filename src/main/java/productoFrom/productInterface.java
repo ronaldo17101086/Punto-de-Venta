@@ -226,9 +226,6 @@ public class productInterface extends JPanel {
                                 "Importación Exitosa",
                                 JOptionPane.INFORMATION_MESSAGE
                         );
-
-                        cargarProductosCompletos();
-
                     } catch (Exception e) {
                         JOptionPane.showMessageDialog(
                                 panelActual,
