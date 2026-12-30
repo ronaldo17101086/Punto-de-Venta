@@ -27,7 +27,7 @@ public class DialogoPago extends JDialog {
     // --- VARIABLES DE CONTROL DE CRÉDITO Y CLIENTE ---
     private boolean esPublicoGeneral = true;
     private BigDecimal creditoDisponible = BigDecimal.ZERO;
-    private JPanel cardCreditoRef; // Referencia para modificar su estado visual
+    private JPanel cardCreditoRef;
 
     // --- COLORES ---
     private final Color COLOR_FONDO = new Color(245, 247, 251);
@@ -44,10 +44,11 @@ public class DialogoPago extends JDialog {
         this.productos = productos;
         setModal(true);
         setUndecorated(true);
-        setSize(950, 600); // Reducido para adaptarse perfectamente a pantallas más chicas
+        setSize(950, 600);
         setLocationRelativeTo(parent);
         setShape(new RoundRectangle2D.Double(0, 0, 950, 600, 25, 25));
         initUI();
+        configurarAtajosTeclado();
     }
 
     public void setClienteActual(boolean esPublicoGeneral, BigDecimal creditoDisponible) {
@@ -83,7 +84,7 @@ public class DialogoPago extends JDialog {
 
         // --- BARRA LATERAL ---
         JPanel sideBar = new JPanel(new BorderLayout());
-        sideBar.setPreferredSize(new Dimension(80, 0)); // Ancho compacto
+        sideBar.setPreferredSize(new Dimension(80, 0));
         sideBar.setBackground(COLOR_LATERAL);
         JButton btnAtras = new JButton("<html><center><font color='white' size='5'>←</font><br><font color='white' size='2'>ATRÁS</font></center></html>");
         btnAtras.setContentAreaFilled(false);
@@ -131,25 +132,7 @@ public class DialogoPago extends JDialog {
         btnConfirmar.setBorder(null);
         btnConfirmar.setEnabled(false);
         btnConfirmar.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        btnConfirmar.addActionListener(e -> {
-            JTextField txtCred = camposPago.get(FormaPagoDto.CREDITO);
-            if (txtCred != null) {
-                BigDecimal montoCredito = obtenerNumero(txtCred);
-                if (montoCredito.compareTo(BigDecimal.ZERO) > 0) {
-                    if (esPublicoGeneral) {
-                        JOptionPane.showMessageDialog(this, "El Público General no puede comprar a crédito.", "Error", JOptionPane.ERROR_MESSAGE);
-                        return;
-                    }
-                    if (montoCredito.compareTo(creditoDisponible) > 0) {
-                        JOptionPane.showMessageDialog(this, "El monto a crédito excede el disponible ($" + creditoDisponible + ").", "Crédito Insuficiente", JOptionPane.WARNING_MESSAGE);
-                        return;
-                    }
-                }
-            }
-
-            ventaConfirmada = true;
-            dispose();
-        });
+        btnConfirmar.addActionListener(e -> confirmarVenta());
 
         mainContent.add(header, BorderLayout.NORTH);
         mainContent.add(gridPagos, BorderLayout.CENTER);
@@ -160,6 +143,87 @@ public class DialogoPago extends JDialog {
         add(container);
 
         calcularTotales();
+
+        // Seleccionar EFECTIVO automáticamente al abrir el diálogo
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowOpened(WindowEvent e) {
+                enfocarEfectivo();
+            }
+        });
+    }
+
+    private void enfocarEfectivo() {
+        JTextField txtEfectivo = camposPago.get(FormaPagoDto.EFECTIVO);
+        if (txtEfectivo != null) {
+            SwingUtilities.invokeLater(() -> {
+                txtEfectivo.requestFocusInWindow();
+                txtEfectivo.selectAll();
+            });
+        }
+    }
+
+    private void configurarAtajosTeclado() {
+        JRootPane root = getRootPane();
+
+        // ESC para cerrar/cancelar
+        root.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
+                .put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "cerrarDialogo");
+        root.getActionMap().put("cerrarDialogo", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                dispose();
+            }
+        });
+
+        // ENTER como respaldo global si el foco no está en un JTextField
+        root.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT)
+                .put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "enterConfirmar");
+        root.getActionMap().put("enterConfirmar", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                manejarEnterEnPago();
+            }
+        });
+    }
+
+    private void manejarEnterEnPago() {
+        calcularTotales();
+
+        // Si EFECTIVO está en 0 y aún no se cubre el total, asumimos pago exacto en efectivo
+        JTextField txtEfectivo = camposPago.get(FormaPagoDto.EFECTIVO);
+        BigDecimal pagadoActual = obtenerTotalPagado();
+        if (txtEfectivo != null
+                && obtenerNumero(txtEfectivo).compareTo(BigDecimal.ZERO) == 0
+                && pagadoActual.compareTo(BigDecimal.ZERO) == 0
+                && totalVenta.compareTo(BigDecimal.ZERO) > 0) {
+            txtEfectivo.setText(totalVenta.toPlainString());
+            calcularTotales();
+        }
+
+        if (btnConfirmar.isEnabled()) {
+            btnConfirmar.doClick();
+        }
+    }
+
+    private void confirmarVenta() {
+        JTextField txtCred = camposPago.get(FormaPagoDto.CREDITO);
+        if (txtCred != null) {
+            BigDecimal montoCredito = obtenerNumero(txtCred);
+            if (montoCredito.compareTo(BigDecimal.ZERO) > 0) {
+                if (esPublicoGeneral) {
+                    JOptionPane.showMessageDialog(this, "El Público General no puede comprar a crédito.", "Error", JOptionPane.ERROR_MESSAGE);
+                    return;
+                }
+                if (montoCredito.compareTo(creditoDisponible) > 0) {
+                    JOptionPane.showMessageDialog(this, "El monto a crédito excede el disponible ($" + creditoDisponible + ").", "Crédito Insuficiente", JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
+            }
+        }
+
+        ventaConfirmada = true;
+        dispose();
     }
 
     public java.util.Map<String, BigDecimal> obtenerDesglosePagos() {
@@ -199,9 +263,12 @@ public class DialogoPago extends JDialog {
         pnlLeft.add(lblNombre);
 
         JTextField txt = new JTextField("0");
-        txt.setFont(new Font("Segoe UI", Font.BOLD, 22)); // Fuente reducida para que luzca proporcionado
+        txt.setFont(new Font("Segoe UI", Font.BOLD, 22));
         txt.setBorder(null);
         txt.setHorizontalAlignment(JTextField.RIGHT);
+
+        // Confirmar al presionar Enter dentro del campo
+        txt.addActionListener(e -> manejarEnterEnPago());
 
         txt.addKeyListener(new KeyAdapter() {
             @Override
@@ -237,6 +304,20 @@ public class DialogoPago extends JDialog {
                     return;
                 }
                 txt.selectAll();
+                card.setBorder(BorderFactory.createCompoundBorder(
+                        new LineBorder(COLOR_PRIMARIO, 2, true),
+                        new EmptyBorder(7, 11, 7, 11)));
+            }
+
+            @Override
+            public void focusLost(FocusEvent e) {
+                if (txt.getText().trim().isEmpty()) {
+                    txt.setText("0");
+                }
+                card.setBorder(BorderFactory.createCompoundBorder(
+                        new LineBorder(COLOR_BORDE, 1, true),
+                        new EmptyBorder(8, 12, 8, 12)));
+                calcularTotales();
             }
         });
 
@@ -246,11 +327,16 @@ public class DialogoPago extends JDialog {
         return card;
     }
 
-    private void calcularTotales() {
+    private BigDecimal obtenerTotalPagado() {
         BigDecimal pagado = BigDecimal.ZERO;
         for (JTextField txt : camposPago.values()) {
             pagado = pagado.add(obtenerNumero(txt));
         }
+        return pagado;
+    }
+
+    private void calcularTotales() {
+        BigDecimal pagado = obtenerTotalPagado();
 
         BigDecimal falta = totalVenta.subtract(pagado).max(BigDecimal.ZERO);
         BigDecimal cambio = pagado.subtract(totalVenta).max(BigDecimal.ZERO);
@@ -294,7 +380,7 @@ public class DialogoPago extends JDialog {
         l1.setFont(new Font("Segoe UI", 1, 11));
         l1.setForeground(Color.GRAY);
         JLabel l2 = new JLabel(formatoMoneda.format(v));
-        l2.setFont(new Font("Segoe UI", 1, 26)); // Tamaño optimizado
+        l2.setFont(new Font("Segoe UI", 1, 26));
         l2.setForeground(c);
         s.add(l1);
         s.add(l2);
@@ -308,7 +394,7 @@ public class DialogoPago extends JDialog {
         l1.setFont(new Font("Segoe UI", 1, 11));
         l1.setForeground(Color.GRAY);
         JLabel v = new JLabel("$0.00");
-        v.setFont(new Font("Segoe UI", 1, 22)); // Tamaño optimizado
+        v.setFont(new Font("Segoe UI", 1, 22));
         v.setForeground(c);
         s.add(l1);
         s.add(v);
@@ -321,10 +407,7 @@ public class DialogoPago extends JDialog {
     }
 
     public BigDecimal getCambio() {
-        BigDecimal pagado = BigDecimal.ZERO;
-        for (JTextField txt : camposPago.values()) {
-            pagado = pagado.add(obtenerNumero(txt));
-        }
+        BigDecimal pagado = obtenerTotalPagado();
         return pagado.subtract(totalVenta).max(BigDecimal.ZERO);
     }
 
