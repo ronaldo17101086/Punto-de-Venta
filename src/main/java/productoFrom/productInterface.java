@@ -64,304 +64,453 @@ public class productInterface extends JPanel {
         cargarProductosCompletos();
     }
 
+// Normaliza el SKU: quita ".0", "+1" y la "A"/"a" inicial si va seguida de números (ej. A281 -> 281)
+    private String normalizarSku(String sku) {
+        if (sku == null) {
+            return "";
+        }
+        String limpio = sku.trim();
+        if (limpio.endsWith(".0")) {
+            limpio = limpio.substring(0, limpio.length() - 2);
+        }
+        limpio = limpio.replace("+1", "").trim();
+        if (limpio.matches("^[Aa]\\d+$")) {
+            limpio = limpio.substring(1);
+        }
+        return limpio;
+    }
+
     private void cargarProductosCompletos() {
         if (productoRepository == null) {
             return;
         }
         todosLosProductos.clear();
         try {
+            // 1. Indexa imágenes UNA SOLA VEZ en memoria
+            java.util.Map<String, String> mapaImagenes = cargarMapaDeImagenes();
             List<ProductoDTO> productosBD = productoRepository.findAll();
-            for (ProductoDTO p : productosBD) {
-                // 1. Validamos el precio directamente como BigDecimal
-                BigDecimal precioSeguro = (p.getPrice() != null) ? p.getPrice() : BigDecimal.ZERO;
+            List<ProductoDTO> pendientesActualizarBD = new ArrayList<>();
+            int vinculadasAhora = 0;
 
-                // 2. Creamos el objeto pasando el BigDecimal y el boolean de granel
+            for (ProductoDTO p : productosBD) {
+                BigDecimal precioSeguro = (p.getPrice() != null) ? p.getPrice() : BigDecimal.ZERO;
+                String skuLimpio = normalizarSku(p.getSku());
+
+                // Usa la ruta de la BD si el archivo existe; si no, busca por SKU en el mapa de imágenes
+                String rutaImg = p.getImagePath();
+                boolean rutaValida = rutaImg != null && !rutaImg.trim().isEmpty() && new File(rutaImg).exists();
+
+                if (!rutaValida) {
+                    String encontrada = buscarEnMapaImagenes(mapaImagenes, skuLimpio);
+                    if (encontrada != null) {
+                        rutaImg = encontrada;
+                        p.setImagePath(encontrada);
+                        p.setSku(skuLimpio);
+                        pendientesActualizarBD.add(p);
+                        vinculadasAhora++;
+                    }
+                } else if (!skuLimpio.equals(p.getSku())) {
+                    p.setSku(skuLimpio);
+                    pendientesActualizarBD.add(p);
+                }
+
                 ProductoDTO item = new ProductoDTO();
-                item.setId(p.getId()); // Si tiene ID
-                item.setSku(p.getSku());
+                item.setId(p.getId());
+                item.setSku(skuLimpio);
                 item.setName(p.getName() != null ? p.getName() : "Sin nombre");
                 item.setPrice(precioSeguro);
-                item.setImagePath(p.getImagePath());
                 item.setGranel(p.isGranel());
+                item.setImagePath(rutaImg);
 
                 todosLosProductos.add(item);
             }
+
+            // Si encontró imágenes que estaban en NULL o con ruta rota, las guarda de una vez en MySQL
+            if (!pendientesActualizarBD.isEmpty()) {
+                productoRepository.saveAll(pendientesActualizarBD);
+                System.out.println("[CATALOGO] Rutas de imagen actualizadas en BD: " + vinculadasAhora);
+            }
+
             todosLosProductos.sort((p1, p2) -> p1.getName().compareToIgnoreCase(p2.getName()));
             actualizarLista(todosLosProductos);
         } catch (Exception e) {
             System.err.println("Error al cargar productos: " + e.getMessage());
+            e.printStackTrace();
         }
     }
 
-  private void importarDesdeExcel() {
-    JFileChooser fileChooser = new JFileChooser();
-    fileChooser.setDialogTitle("Seleccionar catálogo de productos (Excel)");
-    fileChooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Archivos Excel (*.xlsx, *.xls)", "xlsx", "xls"));
+    private void importarDesdeExcel() {
+        JFileChooser fileChooser = new JFileChooser();
+        fileChooser.setDialogTitle("Seleccionar catálogo de productos (Excel)");
+        fileChooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Archivos Excel (*.xlsx, *.xls)", "xlsx", "xls"));
 
-    final JPanel panelActual = this;
-    int seleccion = fileChooser.showOpenDialog(panelActual);
+        final JPanel panelActual = this;
+        int seleccion = fileChooser.showOpenDialog(panelActual);
 
-    if (seleccion == JFileChooser.APPROVE_OPTION) {
-        File archivo = fileChooser.getSelectedFile();
+        if (seleccion == JFileChooser.APPROVE_OPTION) {
+            File archivo = fileChooser.getSelectedFile();
+            Frame parentFrame = (Frame) SwingUtilities.getWindowAncestor(panelActual);
 
-        Frame parentFrame = (Frame) SwingUtilities.getWindowAncestor(panelActual);
-        
-        // Diálogo flotante sin bordes con transparencia nativa
-        JDialog dialogoProgreso = new JDialog(parentFrame, "", true);
-        dialogoProgreso.setUndecorated(true);
-        dialogoProgreso.setBackground(new Color(0, 0, 0, 0)); // Fondo 100% transparente
-        dialogoProgreso.setSize(420, 310);
-        dialogoProgreso.setLocationRelativeTo(panelActual);
-        dialogoProgreso.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
-        dialogoProgreso.setLayout(new BorderLayout());
+            JDialog dialogoProgreso = new JDialog(parentFrame, "", true);
+            dialogoProgreso.setUndecorated(true);
+            dialogoProgreso.setBackground(new Color(0, 0, 0, 0));
+            dialogoProgreso.setSize(420, 310);
+            dialogoProgreso.setLocationRelativeTo(panelActual);
+            dialogoProgreso.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
+            dialogoProgreso.setLayout(new BorderLayout());
 
-        // Componente visual personalizado del loader circular neón
-        TransparentLoaderPanel loaderPanel = new TransparentLoaderPanel();
-        dialogoProgreso.add(loaderPanel, BorderLayout.CENTER);
+            TransparentLoaderPanel loaderPanel = new TransparentLoaderPanel();
+            dialogoProgreso.add(loaderPanel, BorderLayout.CENTER);
 
-        File carpetaImagenes = new File(System.getProperty("user.home"), "Pictures/imagenes");
+            SwingWorker<int[], Integer> worker = new SwingWorker<int[], Integer>() {
+                @Override
+                protected int[] doInBackground() throws Exception {
+                    int nuevos = 0;
+                    int actualizados = 0;
+                    int imagenesVinculadas = 0;
 
-        SwingWorker<int[], Integer> worker = new SwingWorker<int[], Integer>() {
-            @Override
-            protected int[] doInBackground() throws Exception {
-                int nuevos = 0;
-                int actualizados = 0;
+                    // 1. Indexar TODAS las imágenes UNA SOLA VEZ en un HashMap
+                    java.util.Map<String, String> mapaImagenes = cargarMapaDeImagenes();
 
-                try (FileInputStream fis = new FileInputStream(archivo); Workbook workbook = new XSSFWorkbook(fis)) {
-
-                    Sheet sheet = workbook.getSheetAt(0);
-                    int totalFilas = sheet.getLastRowNum();
-
-                    if (totalFilas <= 0) {
-                        return new int[]{0, 0};
+                    // 2. Traer TODOS los productos existentes UNA SOLA VEZ a memoria (normalizando SKU sin "A")
+                    java.util.Map<String, ProductoDTO> mapaProductosBD = new java.util.HashMap<>();
+                    for (ProductoDTO prod : productoRepository.findAll()) {
+                        String key = normalizarSku(prod.getSku()).toLowerCase();
+                        if (!key.isEmpty()) {
+                            mapaProductosBD.put(key, prod);
+                        }
                     }
 
-                    DataFormatter formatter = new DataFormatter();
+                    List<ProductoDTO> listaParaGuardar = new ArrayList<>();
 
-                    for (int i = 1; i <= totalFilas; i++) {
-                        Row fila = sheet.getRow(i);
-                        if (fila != null) {
-                            Cell celdaSku = fila.getCell(0);
-                            String skuExcel = "";
+                    try (FileInputStream fis = new FileInputStream(archivo); Workbook workbook = new XSSFWorkbook(fis)) {
+                        Sheet sheet = workbook.getSheetAt(0);
+                        int totalFilas = sheet.getLastRowNum();
 
-                            if (celdaSku != null) {
-                                skuExcel = formatter.formatCellValue(celdaSku).trim();
-
-                                if (skuExcel.endsWith(".0")) {
-                                    skuExcel = skuExcel.substring(0, skuExcel.length() - 2);
-                                }
-                                skuExcel = skuExcel.replace("+1", "").trim();
-                            }
-
-                            String nombreExcel = formatter.formatCellValue(fila.getCell(1)).trim();
-                            String precioExcel = formatter.formatCellValue(fila.getCell(2)).trim();
-                            String granelExcel = formatter.formatCellValue(fila.getCell(3)).trim();
-
-                            if (skuExcel != null && !skuExcel.isEmpty()) {
-                                ProductoDTO p = productoRepository.findBySku(skuExcel);
-
-                                if (p != null) {
-                                    actualizados++;
-                                } else {
-                                    p = new ProductoDTO();
-                                    p.setSku(skuExcel);
-                                    nuevos++;
-                                }
-
-                                p.setSku(skuExcel);
-                                p.setName(nombreExcel);
-
-                                try {
-                                    String limpio = precioExcel.replace(",", "").trim();
-                                    p.setPrice(limpio.isEmpty() ? java.math.BigDecimal.ZERO : new java.math.BigDecimal(limpio));
-                                } catch (Exception e) {
-                                    p.setPrice(java.math.BigDecimal.ZERO);
-                                }
-
-                                boolean esGranel = (granelExcel != null && granelExcel.trim().equalsIgnoreCase("s"));
-                                p.setGranel(esGranel);
-
-                                String rutaRelativa = buscarImagenMasivaPorSku(carpetaImagenes, skuExcel);
-
-                                if (rutaRelativa != null) {
-                                    p.setImagePath(rutaRelativa);
-                                    System.out.println("[IMAGEN VINCULADA] SKU: " + skuExcel + " -> " + rutaRelativa);
-                                } else {
-                                    p.setImagePath(null);
-                                }
-
-                                productoRepository.save(p);
-                            }
+                        if (totalFilas <= 0) {
+                            return new int[]{0, 0, 0, mapaImagenes.size()};
                         }
 
-                        int porcentaje = (int) ((double) i / totalFilas * 100);
-                        publish(porcentaje);
+                        DataFormatter formatter = new DataFormatter();
+
+                        for (int i = 1; i <= totalFilas; i++) {
+                            Row fila = sheet.getRow(i);
+                            if (fila != null) {
+                                Cell celdaSku = fila.getCell(0);
+                                String skuExcel = (celdaSku != null)
+                                        ? normalizarSku(formatter.formatCellValue(celdaSku))
+                                        : "";
+
+                                if (!skuExcel.isEmpty()) {
+                                    String nombreExcel = formatter.formatCellValue(fila.getCell(1)).trim();
+                                    String precioExcel = formatter.formatCellValue(fila.getCell(2)).trim();
+                                    String granelExcel = formatter.formatCellValue(fila.getCell(3)).trim();
+
+                                    String skuKey = skuExcel.toLowerCase();
+                                    ProductoDTO p = mapaProductosBD.get(skuKey);
+
+                                    if (p != null) {
+                                        actualizados++;
+                                    } else {
+                                        p = new ProductoDTO();
+                                        nuevos++;
+                                    }
+
+                                    p.setSku(skuExcel);
+                                    p.setName(nombreExcel);
+
+                                    try {
+                                        String limpio = precioExcel.replace(",", "").trim();
+                                        p.setPrice(limpio.isEmpty() ? BigDecimal.ZERO : new BigDecimal(limpio));
+                                    } catch (Exception e) {
+                                        p.setPrice(BigDecimal.ZERO);
+                                    }
+
+                                    p.setGranel(granelExcel.equalsIgnoreCase("s"));
+
+                                    // 3. Relaciona el SKU con el nombre de la imagen en memoria (O(1))
+                                    String rutaImagen = buscarEnMapaImagenes(mapaImagenes, skuExcel);
+                                    if (rutaImagen != null) {
+                                        p.setImagePath(rutaImagen);
+                                        imagenesVinculadas++;
+                                    }
+
+                                    listaParaGuardar.add(p);
+                                    mapaProductosBD.put(skuKey, p);
+                                }
+                            }
+
+                            if (i % 10 == 0 || i == totalFilas) {
+                                int porcentaje = (int) ((double) i / totalFilas * 100);
+                                publish(porcentaje);
+                            }
+                        }
                     }
+
+                    // 4. Guardado masivo en una sola operación
+                    if (!listaParaGuardar.isEmpty()) {
+                        productoRepository.saveAll(listaParaGuardar);
+                    }
+
+                    return new int[]{nuevos, actualizados, imagenesVinculadas, mapaImagenes.size()};
                 }
 
-                return new int[]{nuevos, actualizados};
-            }
+                @Override
+                protected void process(java.util.List<Integer> chunks) {
+                    int ultimoPorcentaje = chunks.get(chunks.size() - 1);
+                    loaderPanel.setPorcentaje(ultimoPorcentaje);
+                    loaderPanel.setMensajeEstado("Sincronizando productos... " + ultimoPorcentaje + "%");
+                }
 
-            @Override
-            protected void process(java.util.List<Integer> chunks) {
-                int ultimoPorcentaje = chunks.get(chunks.size() - 1);
-                loaderPanel.setPorcentaje(ultimoPorcentaje);
-                loaderPanel.setMensajeEstado("Sincronizando productos... " + ultimoPorcentaje + "%");
-            }
+                @Override
+                protected void done() {
+                    loaderPanel.setPorcentaje(100);
+                    loaderPanel.setMensajeEstado("¡Sincronización completada!");
 
-            @Override
-            protected void done() {
-                loaderPanel.setPorcentaje(100);
-                loaderPanel.setMensajeEstado("¡Sincronización completada!");
+                    Timer pauseTimer = new Timer(400, evt -> {
+                        dialogoProgreso.dispose();
+                        try {
+                            int[] resultados = get();
+                            cargarProductosCompletos();
+                            JOptionPane.showMessageDialog(
+                                    panelActual,
+                                    "¡Catálogo e imágenes sincronizados!\n"
+                                    + "Nuevos: " + resultados[0] + "\n"
+                                    + "Actualizados: " + resultados[1] + "\n"
+                                    + "Imágenes vinculadas: " + resultados[2] + "\n"
+                                    + "Imágenes detectadas en disco: " + resultados[3],
+                                    "Importación Exitosa",
+                                    JOptionPane.INFORMATION_MESSAGE
+                            );
+                        } catch (Exception e) {
+                            JOptionPane.showMessageDialog(
+                                    panelActual,
+                                    "Error al finalizar importación: " + e.getMessage(),
+                                    "Error",
+                                    JOptionPane.ERROR_MESSAGE
+                            );
+                            e.printStackTrace();
+                        }
+                    });
+                    pauseTimer.setRepeats(false);
+                    pauseTimer.start();
+                }
+            };
 
-                // Pequeña pausa visual de 500ms para mostrar el 100% completado
-                Timer pauseTimer = new Timer(500, evt -> {
-                    dialogoProgreso.dispose();
-
-                    try {
-                        int[] resultados = get();
-                        JOptionPane.showMessageDialog(
-                                panelActual,
-                                "¡Catálogo e imágenes sincronizados masivamente con éxito!\nNuevos: " + resultados[0] + "\nActualizados: " + resultados[1],
-                                "Importación Exitosa",
-                                JOptionPane.INFORMATION_MESSAGE
-                        );
-                    } catch (Exception e) {
-                        JOptionPane.showMessageDialog(
-                                panelActual,
-                                "Error al finalizar importación: " + e.getMessage(),
-                                "Error",
-                                JOptionPane.ERROR_MESSAGE
-                        );
-                        e.printStackTrace();
-                    }
-                });
-                pauseTimer.setRepeats(false);
-                pauseTimer.start();
-            }
-        };
-
-        worker.execute();
-        dialogoProgreso.setVisible(true);
-    }
-}
-
-// =========================================================================
-// PANEL GRÁFICO DEL LOADER CIRCULAR TRANSPARENTE (GLASSMORPHISM NEÓN)
-// =========================================================================
-private static class TransparentLoaderPanel extends JPanel {
-    private int porcentaje = 0;
-    private int anguloRotacion = 0;
-    private String mensajeEstado = "Importando catálogo...";
-    private Timer timerSpin;
-
-    public TransparentLoaderPanel() {
-        setOpaque(false);
-        timerSpin = new Timer(15, e -> {
-            anguloRotacion = (anguloRotacion + 6) % 360;
-            repaint();
-        });
-        timerSpin.start();
-    }
-
-    public void setPorcentaje(int p) {
-        this.porcentaje = Math.min(100, p);
-        repaint();
-        if (this.porcentaje >= 100 && timerSpin.isRunning()) {
-            timerSpin.stop();
+            worker.execute();
+            dialogoProgreso.setVisible(true);
         }
     }
 
-    public void setMensajeEstado(String msg) {
-        this.mensajeEstado = msg;
-        repaint();
+    /**
+     * Busca la imagen en el mapa probando SKU exacto, sin ceros a la izquierda y con "a" inicial.
+     */
+    private String buscarEnMapaImagenes(java.util.Map<String, String> mapaImagenes, String sku) {
+        String key = normalizarSku(sku).toLowerCase();
+        if (key.isEmpty()) {
+            return null;
+        }
+        String ruta = mapaImagenes.get(key);
+        if (ruta == null && key.matches("^\\d+$")) {
+            ruta = mapaImagenes.get(key.replaceFirst("^0+(?!$)", ""));
+        }
+        if (ruta == null && key.matches("^\\d+$")) {
+            ruta = mapaImagenes.get("a" + key);
+        }
+        return ruta;
     }
 
-    @Override
-    protected void paintComponent(Graphics g) {
-        super.paintComponent(g);
-        Graphics2D g2 = (Graphics2D) g.create();
-        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+    /**
+     * Escanea las carpetas de imágenes UNA SOLA VEZ (incluyendo subcarpetas) y crea un índice:
+     * clave = nombre del archivo sin extensión en minúsculas
+     * valor = ruta absoluta del archivo
+     */
+    private java.util.Map<String, String> cargarMapaDeImagenes() {
+        java.util.Map<String, String> mapa = new java.util.HashMap<>();
+        String userHome = System.getProperty("user.home");
 
-        int w = getWidth();
-        int h = getHeight();
+        File[] carpetasBase = {
+            new File(userHome, "Pictures" + File.separator + "imagenes"),
+            new File(userHome, "Imágenes" + File.separator + "imagenes"),
+            new File(userHome, "Pictures"),
+            new File(userHome, "Imágenes"),
+            new File("C:" + File.separator + "Users" + File.separator + "sistemas" + File.separator + "Pictures"),
+            new File("imgTienda")
+        };
 
-        // 1. Fondo flotante translúcido (Glassmorphism oscuro elegante)
-        g2.setColor(new Color(15, 23, 42, 220));
-        g2.fillRoundRect(20, 20, w - 40, h - 40, 24, 24);
+        for (File carpeta : carpetasBase) {
+            if (carpeta.exists() && carpeta.isDirectory()) {
+                indexarCarpetaRecursiva(carpeta, mapa, 0, 2);
+            }
+        }
 
-        g2.setColor(new Color(255, 255, 255, 45));
-        g2.setStroke(new BasicStroke(1.5f));
-        g2.drawRoundRect(20, 20, w - 40, h - 40, 24, 24);
-
-        // 2. Spinner Circular Central
-        int size = 110;
-        int x = (w - size) / 2;
-        int y = (h - size) / 2 - 15;
-
-        // Pista de fondo translúcida
-        g2.setStroke(new BasicStroke(6, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g2.setColor(new Color(255, 255, 255, 30));
-        g2.drawOval(x, y, size, size);
-
-        // Arco activo neón brillante
-        g2.setColor(new Color(56, 189, 248));
-        int arcAngle = - (int) ((porcentaje / 100.0) * 360);
-//        g2.draw(new Arc2D.Double(x, y, size, size, anguloRotacion, arcAngle, Arc2D.OPEN));
-
-        // 3. Texto del Porcentaje en el centro
-        g2.setFont(new Font("SansSerif", Font.BOLD, 22));
-        g2.setColor(Color.WHITE);
-        String textoPorcentaje = porcentaje + "%";
-        FontMetrics fm = g2.getFontMetrics();
-        int tx = (w - fm.stringWidth(textoPorcentaje)) / 2;
-        int ty = y + (size / 2) + 8;
-        g2.drawString(textoPorcentaje, tx, ty);
-
-        // 4. Texto dinámico del estado
-        g2.setFont(new Font("SansSerif", Font.PLAIN, 13));
-        g2.setColor(new Color(148, 163, 184));
-        FontMetrics fm2 = g2.getFontMetrics();
-        int tsx = (w - fm2.stringWidth(mensajeEstado)) / 2;
-        g2.drawString(mensajeEstado, tsx, y + size + 28);
-
-        g2.dispose();
+        System.out.println("[IMÁGENES] Total indexadas en memoria: " + mapa.size());
+        return mapa;
     }
-}
-// Método auxiliar portable: Busca en la carpeta de imágenes oficial del usuario en el sistema
 
+    private void indexarCarpetaRecursiva(File carpeta, java.util.Map<String, String> mapa, int nivel, int maxNivel) {
+        if (nivel > maxNivel) {
+            return;
+        }
+        File[] archivos = carpeta.listFiles();
+        if (archivos == null) {
+            return;
+        }
+        for (File archivo : archivos) {
+            if (archivo.isDirectory()) {
+                indexarCarpetaRecursiva(archivo, mapa, nivel + 1, maxNivel);
+            } else if (archivo.isFile()) {
+                String nombre = archivo.getName().toLowerCase();
+                if (nombre.endsWith(".png") || nombre.endsWith(".jpg") || nombre.endsWith(".jpeg")
+                        || nombre.endsWith(".webp") || nombre.endsWith(".jfif")) {
+                    int punto = nombre.lastIndexOf('.');
+                    if (punto > 0) {
+                        String nombreSinExt = nombre.substring(0, punto).trim();
+                        String sinA = normalizarSku(nombreSinExt).toLowerCase();
+                        String ruta = archivo.getAbsolutePath();
+
+                        mapa.putIfAbsent(nombreSinExt, ruta);
+                        mapa.putIfAbsent(sinA, ruta);
+                        if (sinA.matches("^\\d+$")) {
+                            mapa.putIfAbsent(sinA.replaceFirst("^0+(?!$)", ""), ruta);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Búsqueda directa por SKU (por si la necesitas en otro lado), probando con y sin "A" inicial.
+     */
     private String buscarImagenMasivaPorSku(File carpetaDefault, String sku) {
-        if (sku == null || sku.trim().isEmpty()) {
+        String skuLimpio = normalizarSku(sku);
+        if (skuLimpio.isEmpty()) {
             return null;
         }
 
-        String skuLimpio = sku.trim();
         String[] extensiones = {".png", ".jpg", ".jpeg", ".webp", ".jfif", ".PNG", ".JPG", ".JPEG"};
-
-        // Obtenemos la ruta base del usuario (ej. C:\Users\NombreUsuario)
         String userHome = System.getProperty("user.home");
 
-        // Directorios estándar de imágenes del sistema operativo a probar
         List<File> carpetasABuscar = new ArrayList<>();
+        if (carpetaDefault != null) {
+            carpetasABuscar.add(carpetaDefault);
+        }
         carpetasABuscar.add(new File(userHome, "Pictures" + File.separator + "imagenes"));
         carpetasABuscar.add(new File(userHome, "Imágenes" + File.separator + "imagenes"));
         carpetasABuscar.add(new File(userHome, "Pictures"));
         carpetasABuscar.add(new File(userHome, "Imágenes"));
+        carpetasABuscar.add(new File("C:" + File.separator + "Users" + File.separator + "sistemas" + File.separator + "Pictures"));
+        carpetasABuscar.add(new File("imgTienda"));
+
+        List<String> candidatos = new ArrayList<>();
+        candidatos.add(skuLimpio);
+        if (skuLimpio.matches("^\\d+$")) {
+            candidatos.add("A" + skuLimpio);
+            candidatos.add("a" + skuLimpio);
+        }
 
         for (File carpeta : carpetasABuscar) {
             if (carpeta.exists() && carpeta.isDirectory()) {
-                for (String ext : extensiones) {
-                    File archivoImg = new File(carpeta, skuLimpio + ext);
-                    if (archivoImg.exists()) {
-                        // Retorna la ruta absoluta o el archivo encontrado para cargarlo correctamente
-                        return archivoImg.getAbsolutePath();
+                for (String candidato : candidatos) {
+                    for (String ext : extensiones) {
+                        File archivoImg = new File(carpeta, candidato + ext);
+                        if (archivoImg.exists()) {
+                            return archivoImg.getAbsolutePath();
+                        }
                     }
                 }
             }
         }
         return null;
     }
+// =========================================================================
+// PANEL GRÁFICO DEL LOADER CIRCULAR TRANSPARENTE (GLASSMORPHISM NEÓN)
+// =========================================================================
 
+    private static class TransparentLoaderPanel extends JPanel {
+
+        private int porcentaje = 0;
+        private int anguloRotacion = 0;
+        private String mensajeEstado = "Importando catálogo...";
+        private Timer timerSpin;
+
+        public TransparentLoaderPanel() {
+            setOpaque(false);
+            timerSpin = new Timer(15, e -> {
+                anguloRotacion = (anguloRotacion + 6) % 360;
+                repaint();
+            });
+            timerSpin.start();
+        }
+
+        public void setPorcentaje(int p) {
+            this.porcentaje = Math.min(100, p);
+            repaint();
+            if (this.porcentaje >= 100 && timerSpin.isRunning()) {
+                timerSpin.stop();
+            }
+        }
+
+        public void setMensajeEstado(String msg) {
+            this.mensajeEstado = msg;
+            repaint();
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+            int w = getWidth();
+            int h = getHeight();
+
+            // 1. Fondo flotante translúcido (Glassmorphism oscuro elegante)
+            g2.setColor(new Color(15, 23, 42, 220));
+            g2.fillRoundRect(20, 20, w - 40, h - 40, 24, 24);
+
+            g2.setColor(new Color(255, 255, 255, 45));
+            g2.setStroke(new BasicStroke(1.5f));
+            g2.drawRoundRect(20, 20, w - 40, h - 40, 24, 24);
+
+            // 2. Spinner Circular Central
+            int size = 110;
+            int x = (w - size) / 2;
+            int y = (h - size) / 2 - 15;
+
+            // Pista de fondo translúcida
+            g2.setStroke(new BasicStroke(6, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.setColor(new Color(255, 255, 255, 30));
+            g2.drawOval(x, y, size, size);
+
+            // Arco activo neón brillante
+            g2.setColor(new Color(56, 189, 248));
+            int arcAngle = -(int) ((porcentaje / 100.0) * 360);
+//        g2.draw(new Arc2D.Double(x, y, size, size, anguloRotacion, arcAngle, Arc2D.OPEN));
+
+            // 3. Texto del Porcentaje en el centro
+            g2.setFont(new Font("SansSerif", Font.BOLD, 22));
+            g2.setColor(Color.WHITE);
+            String textoPorcentaje = porcentaje + "%";
+            FontMetrics fm = g2.getFontMetrics();
+            int tx = (w - fm.stringWidth(textoPorcentaje)) / 2;
+            int ty = y + (size / 2) + 8;
+            g2.drawString(textoPorcentaje, tx, ty);
+
+            // 4. Texto dinámico del estado
+            g2.setFont(new Font("SansSerif", Font.PLAIN, 13));
+            g2.setColor(new Color(148, 163, 184));
+            FontMetrics fm2 = g2.getFontMetrics();
+            int tsx = (w - fm2.stringWidth(mensajeEstado)) / 2;
+            g2.drawString(mensajeEstado, tsx, y + size + 28);
+
+            g2.dispose();
+        }
+    }
+// Método auxiliar portable: Busca en la carpeta de imágenes oficial del usuario en el sistema
+
+ 
     private void actualizarLista(List<ProductoDTO> productos) {
         listModel.clear();
         for (ProductoDTO p : productos) {
