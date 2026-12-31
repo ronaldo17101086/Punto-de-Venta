@@ -1398,6 +1398,16 @@ public class ventas extends JPanel {
             }
         });
 
+        // --- OPCIÓN 5: Respaldar Base de Datos ---
+        JMenuItem itemRespaldo = new JMenuItem("Respaldar Base de Datos", new com.formdev.flatlaf.icons.FlatFileViewFloppyDriveIcon());
+        estilizarItemModoClaro(itemRespaldo, fontMenu);
+        itemRespaldo.addActionListener(e -> exportarRespaldoBD());
+        
+        // --- OPCIÓN 6: Importar Base de Datos ---
+        JMenuItem itemImportarBD = new JMenuItem("Importar Base de Datos", new com.formdev.flatlaf.icons.FlatFileViewFileIcon());
+        estilizarItemModoClaro(itemImportarBD, fontMenu);
+        itemImportarBD.addActionListener(e -> importarRespaldoBD());
+
         // Ensamblaje ordenado
         menu.add(itemProductoRapido);
         menu.add(itemTicketCotizacion);
@@ -1408,6 +1418,8 @@ public class ventas extends JPanel {
         menu.add(itemEnvasesPrestados);
         menu.addSeparator();
         menu.add(itemCaja);
+        menu.add(itemRespaldo);
+        menu.add(itemImportarBD);
 
         // Mostrar menú alineado correctamente
         btnMas.addActionListener(e -> {
@@ -4009,5 +4021,455 @@ public class ventas extends JPanel {
 
         win.add(layout);
         win.setVisible(true);
+    }
+
+  // Almacenamiento de la base de datos
+    private void exportarRespaldoBD() {
+        String timestamp = java.time.LocalDateTime.now()
+                .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss"));
+        String nombreArchivo = "respaldo_chancuellar_" + timestamp + ".sql";
+
+        // Carpeta Escritorio local (funciona sin internet)
+        java.io.File escritorio = new java.io.File(System.getProperty("user.home"), "Desktop");
+        if (!escritorio.exists()) {
+            java.io.File escritorioEs = new java.io.File(System.getProperty("user.home"), "Escritorio");
+            if (escritorioEs.exists()) {
+                escritorio = escritorioEs;
+            }
+        }
+
+        java.io.File carpetaRespaldos = new java.io.File(escritorio, "Respaldos_BD");
+        if (!carpetaRespaldos.exists()) {
+            carpetaRespaldos.mkdirs();
+        }
+
+        JFileChooser chooser = new JFileChooser(carpetaRespaldos);
+        chooser.setDialogTitle("Guardar respaldo de base de datos (Escritorio)");
+        chooser.setSelectedFile(new java.io.File(carpetaRespaldos, nombreArchivo));
+
+        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+
+        java.io.File archivoDestino = chooser.getSelectedFile();
+        if (!archivoDestino.getName().toLowerCase().endsWith(".sql")) {
+            archivoDestino = new java.io.File(archivoDestino.getAbsolutePath() + ".sql");
+        }
+
+        final java.io.File destinoFinal = archivoDestino;
+
+        // Ventana de progreso con porcentaje
+        java.awt.Window owner = javax.swing.SwingUtilities.getWindowAncestor(this);
+        javax.swing.JDialog dialogoProgreso = new javax.swing.JDialog(
+                owner, "Respaldando base de datos...", java.awt.Dialog.ModalityType.MODELESS);
+        dialogoProgreso.setDefaultCloseOperation(javax.swing.JDialog.DO_NOTHING_ON_CLOSE);
+
+        javax.swing.JLabel lblEstado = new javax.swing.JLabel("Preparando respaldo... 0%");
+        javax.swing.JProgressBar barra = new javax.swing.JProgressBar(0, 100);
+        barra.setStringPainted(true);
+        barra.setPreferredSize(new java.awt.Dimension(320, 24));
+
+        javax.swing.JPanel panelProg = new javax.swing.JPanel(new java.awt.BorderLayout(8, 8));
+        panelProg.setBorder(javax.swing.BorderFactory.createEmptyBorder(14, 16, 14, 16));
+        panelProg.add(lblEstado, java.awt.BorderLayout.NORTH);
+        panelProg.add(barra, java.awt.BorderLayout.CENTER);
+
+        dialogoProgreso.setContentPane(panelProg);
+        dialogoProgreso.pack();
+        dialogoProgreso.setLocationRelativeTo(owner);
+        dialogoProgreso.setVisible(true);
+
+        javax.swing.SwingWorker<Integer, String> worker = new javax.swing.SwingWorker<>() {
+            @Override
+            protected Integer doInBackground() throws Exception {
+                try (java.sql.Connection conn = Conexion.Conexion.conectar();
+                     java.io.BufferedWriter writer = new java.io.BufferedWriter(
+                             new java.io.OutputStreamWriter(
+                                     new java.io.FileOutputStream(destinoFinal),
+                                     java.nio.charset.StandardCharsets.UTF_8))) {
+
+                    if (conn == null) {
+                        throw new java.sql.SQLException("No se pudo obtener conexión con Conexion.conectar().");
+                    }
+
+                    java.sql.DatabaseMetaData meta = conn.getMetaData();
+                    String catalogo = conn.getCatalog();
+
+                    java.util.List<String> tablas = new java.util.ArrayList<>();
+                    try (java.sql.ResultSet rsTablas = meta.getTables(catalogo, null, "%", new String[]{"TABLE"})) {
+                        while (rsTablas.next()) {
+                            tablas.add(rsTablas.getString("TABLE_NAME"));
+                        }
+                    }
+
+                    int totalTablas = tablas.size();
+                    writer.write("-- Respaldo completo de base de datos (LOCAL)\n");
+                    writer.write("-- Base de datos: " + (catalogo != null ? catalogo : "chancuellar") + "\n");
+                    writer.write("-- Fecha: " + java.time.LocalDateTime.now() + "\n");
+                    writer.write("SET FOREIGN_KEY_CHECKS=0;\n\n");
+
+                    for (int idx = 0; idx < totalTablas; idx++) {
+                        String tabla = tablas.get(idx);
+                        int porcentaje = (int) (((idx) * 100.0) / Math.max(1, totalTablas));
+                        setProgress(porcentaje);
+                        publish(porcentaje + "% - Exportando: " + tabla);
+
+                        writer.write("-- --------------------------------------------------\n");
+                        writer.write("-- Tabla: " + tabla + "\n");
+                        writer.write("-- --------------------------------------------------\n");
+
+                        try (java.sql.Statement stDdl = conn.createStatement();
+                             java.sql.ResultSet rsDdl = stDdl.executeQuery("SHOW CREATE TABLE `" + tabla + "`")) {
+                            if (rsDdl.next()) {
+                                writer.write("DROP TABLE IF EXISTS `" + tabla + "`;\n");
+                                writer.write(rsDdl.getString(2) + ";\n\n");
+                            }
+                        } catch (java.sql.SQLException ignored) {
+                        }
+
+                        try (java.sql.Statement stData = conn.createStatement();
+                             java.sql.ResultSet rs = stData.executeQuery("SELECT * FROM `" + tabla + "`")) {
+                            java.sql.ResultSetMetaData rsMeta = rs.getMetaData();
+                            int cols = rsMeta.getColumnCount();
+
+                            while (rs.next()) {
+                                StringBuilder sb = new StringBuilder();
+                                sb.append("INSERT INTO `").append(tabla).append("` VALUES (");
+                                for (int i = 1; i <= cols; i++) {
+                                    Object val = rs.getObject(i);
+                                    if (val == null) {
+                                        sb.append("NULL");
+                                    } else if (val instanceof Number || val instanceof Boolean) {
+                                        sb.append(val.toString());
+                                    } else if (val instanceof byte[]) {
+                                        byte[] bytes = (byte[]) val;
+                                        sb.append("0x");
+                                        for (byte b : bytes) {
+                                            sb.append(String.format("%02X", b));
+                                        }
+                                    } else {
+                                        String escaped = val.toString()
+                                                .replace("\\", "\\\\")
+                                                .replace("'", "\\'")
+                                                .replace("\r", "\\r")
+                                                .replace("\n", "\\n");
+                                        sb.append("'").append(escaped).append("'");
+                                    }
+                                    if (i < cols) {
+                                        sb.append(", ");
+                                    }
+                                }
+                                sb.append(");\n");
+                                writer.write(sb.toString());
+                            }
+                        }
+                        writer.write("\n");
+                    }
+
+                    writer.write("SET FOREIGN_KEY_CHECKS=1;\n");
+                    writer.flush();
+
+                    setProgress(100);
+                    publish("100% - Finalizado");
+                    return totalTablas;
+                }
+            }
+
+            @Override
+            protected void process(java.util.List<String> chunks) {
+                String ultimo = chunks.get(chunks.size() - 1);
+                lblEstado.setText(ultimo);
+                barra.setValue(getProgress());
+            }
+
+            @Override
+            protected void done() {
+                dialogoProgreso.dispose();
+                try {
+                    int total = get();
+                    javax.swing.JOptionPane.showMessageDialog(
+                            owner,
+                            "Respaldo local completado (100%).\nTablas guardadas: " + total + "\nArchivo: " + destinoFinal.getAbsolutePath(),
+                            "Respaldo exitoso",
+                            javax.swing.JOptionPane.INFORMATION_MESSAGE
+                    );
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                    javax.swing.JOptionPane.showMessageDialog(
+                            owner,
+                            "Error al generar el respaldo:\n" + ex.getMessage(),
+                            "Error de respaldo",
+                            javax.swing.JOptionPane.ERROR_MESSAGE
+                    );
+                }
+            }
+        };
+
+        worker.addPropertyChangeListener(evt -> {
+            if ("progress".equals(evt.getPropertyName())) {
+                barra.setValue((Integer) evt.getNewValue());
+            }
+        });
+
+        worker.execute();
+    }
+    
+    //Importar DB
+    // Restauración / importación de la base de datos desde un archivo .sql local
+    private void importarRespaldoBD() {
+        java.awt.Window owner = javax.swing.SwingUtilities.getWindowAncestor(this);
+
+        // Carpeta Escritorio local (misma ruta que el respaldo)
+        java.io.File escritorio = new java.io.File(System.getProperty("user.home"), "Desktop");
+        if (!escritorio.exists()) {
+            java.io.File escritorioEs = new java.io.File(System.getProperty("user.home"), "Escritorio");
+            if (escritorioEs.exists()) {
+                escritorio = escritorioEs;
+            }
+        }
+        java.io.File carpetaRespaldos = new java.io.File(escritorio, "Respaldos_BD");
+
+        JFileChooser chooser = new JFileChooser(carpetaRespaldos.exists() ? carpetaRespaldos : escritorio);
+        chooser.setDialogTitle("Seleccionar respaldo de base de datos (.sql)");
+        chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Archivos SQL (*.sql)", "sql"));
+
+        if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+
+        final java.io.File archivoSql = chooser.getSelectedFile();
+        if (archivoSql == null || !archivoSql.exists()) {
+            javax.swing.JOptionPane.showMessageDialog(
+                    owner,
+                    "El archivo seleccionado no existe.",
+                    "Archivo no válido",
+                    javax.swing.JOptionPane.WARNING_MESSAGE
+            );
+            return;
+        }
+
+        int confirmacion = javax.swing.JOptionPane.showConfirmDialog(
+                owner,
+                "Esto sobrescribirá las tablas actuales de la base de datos con el contenido de:\n"
+                        + archivoSql.getName()
+                        + "\n\n¿Deseas continuar?",
+                "Confirmar restauración",
+                javax.swing.JOptionPane.YES_NO_OPTION,
+                javax.swing.JOptionPane.WARNING_MESSAGE
+        );
+        if (confirmacion != javax.swing.JOptionPane.YES_OPTION) {
+            return;
+        }
+
+        // Ventana de progreso
+        javax.swing.JDialog dialogoProgreso = new javax.swing.JDialog(
+                owner, "Importando base de datos...", java.awt.Dialog.ModalityType.MODELESS);
+        dialogoProgreso.setDefaultCloseOperation(javax.swing.JDialog.DO_NOTHING_ON_CLOSE);
+
+        javax.swing.JLabel lblEstado = new javax.swing.JLabel("Preparando importación... 0%");
+        javax.swing.JProgressBar barra = new javax.swing.JProgressBar(0, 100);
+        barra.setStringPainted(true);
+        barra.setPreferredSize(new java.awt.Dimension(340, 24));
+
+        javax.swing.JPanel panelProg = new javax.swing.JPanel(new java.awt.BorderLayout(8, 8));
+        panelProg.setBorder(javax.swing.BorderFactory.createEmptyBorder(14, 16, 14, 16));
+        panelProg.add(lblEstado, java.awt.BorderLayout.NORTH);
+        panelProg.add(barra, java.awt.BorderLayout.CENTER);
+
+        dialogoProgreso.setContentPane(panelProg);
+        dialogoProgreso.pack();
+        dialogoProgreso.setLocationRelativeTo(owner);
+        dialogoProgreso.setVisible(true);
+
+        final long tamanoTotalBytes = Math.max(1L, archivoSql.length());
+
+        javax.swing.SwingWorker<Integer, String> worker = new javax.swing.SwingWorker<>() {
+            @Override
+            protected Integer doInBackground() throws Exception {
+                int sentenciasEjecutadas = 0;
+
+                try (java.sql.Connection conn = Conexion.Conexion.conectar();
+                     java.io.BufferedInputStream bis = new java.io.BufferedInputStream(
+                             new java.io.FileInputStream(archivoSql));
+                     java.io.BufferedReader reader = new java.io.BufferedReader(
+                             new java.io.InputStreamReader(bis, java.nio.charset.StandardCharsets.UTF_8));
+                     java.sql.Statement stmt = (conn != null) ? conn.createStatement() : null) {
+
+                    if (conn == null || stmt == null) {
+                        throw new java.sql.SQLException("No se pudo conectar con Conexion.Conexion.conectar().");
+                    }
+
+                    boolean autoCommitOriginal = conn.getAutoCommit();
+                    conn.setAutoCommit(false);
+
+                    StringBuilder sqlActual = new StringBuilder();
+                    boolean enComillaSimple = false;
+                    boolean enComillaDoble = false;
+                    boolean enBacktick = false;
+                    boolean escape = false;
+                    boolean enComentarioLinea = false;
+
+                    long bytesLeidosAprox = 0;
+                    int ultimoPorcentaje = -1;
+                    String linea;
+
+                    try {
+                        stmt.execute("SET FOREIGN_KEY_CHECKS=0");
+
+                        while ((linea = reader.readLine()) != null) {
+                            bytesLeidosAprox += (linea.getBytes(java.nio.charset.StandardCharsets.UTF_8).length + 1);
+                            int porcentaje = (int) Math.min(99L, (bytesLeidosAprox * 100L) / tamanoTotalBytes);
+                            if (porcentaje != ultimoPorcentaje) {
+                                ultimoPorcentaje = porcentaje;
+                                setProgress(porcentaje);
+                                publish(porcentaje + "% - Restaurando datos...");
+                            }
+
+                            String trimmed = linea.trim();
+                            if (!enComillaSimple && !enComillaDoble && !enBacktick && sqlActual.length() == 0) {
+                                if (trimmed.isEmpty() || trimmed.startsWith("--") || trimmed.startsWith("#")) {
+                                    continue;
+                                }
+                            }
+
+                            enComentarioLinea = false;
+                            for (int i = 0; i < linea.length(); i++) {
+                                char c = linea.charAt(i);
+
+                                if (enComentarioLinea) {
+                                    break;
+                                }
+
+                                if (escape) {
+                                    sqlActual.append(c);
+                                    escape = false;
+                                    continue;
+                                }
+
+                                if (enComillaSimple) {
+                                    sqlActual.append(c);
+                                    if (c == '\\') {
+                                        escape = true;
+                                    } else if (c == '\'') {
+                                        enComillaSimple = false;
+                                    }
+                                    continue;
+                                }
+
+                                if (enComillaDoble) {
+                                    sqlActual.append(c);
+                                    if (c == '\\') {
+                                        escape = true;
+                                    } else if (c == '"') {
+                                        enComillaDoble = false;
+                                    }
+                                    continue;
+                                }
+
+                                if (enBacktick) {
+                                    sqlActual.append(c);
+                                    if (c == '`') {
+                                        enBacktick = false;
+                                    }
+                                    continue;
+                                }
+
+                                if (c == '-' && i + 1 < linea.length() && linea.charAt(i + 1) == '-') {
+                                    enComentarioLinea = true;
+                                    break;
+                                }
+                                if (c == '#') {
+                                    enComentarioLinea = true;
+                                    break;
+                                }
+
+                                if (c == '\'') {
+                                    enComillaSimple = true;
+                                    sqlActual.append(c);
+                                } else if (c == '"') {
+                                    enComillaDoble = true;
+                                    sqlActual.append(c);
+                                } else if (c == '`') {
+                                    enBacktick = true;
+                                    sqlActual.append(c);
+                                } else if (c == ';') {
+                                    String sentencia = sqlActual.toString().trim();
+                                    sqlActual.setLength(0);
+                                    if (!sentencia.isEmpty()) {
+                                        stmt.execute(sentencia);
+                                        sentenciasEjecutadas++;
+                                    }
+                                } else {
+                                    sqlActual.append(c);
+                                }
+                            }
+
+                            if (!enComentarioLinea && (enComillaSimple || enComillaDoble || enBacktick || sqlActual.length() > 0)) {
+                                sqlActual.append('\n');
+                            }
+                        }
+
+                        String remanente = sqlActual.toString().trim();
+                        if (!remanente.isEmpty()) {
+                            stmt.execute(remanente);
+                            sentenciasEjecutadas++;
+                        }
+
+                        stmt.execute("SET FOREIGN_KEY_CHECKS=1");
+                        conn.commit();
+                        conn.setAutoCommit(autoCommitOriginal);
+
+                        setProgress(100);
+                        publish("100% - Importación completada");
+                        return sentenciasEjecutadas;
+                    } catch (Exception ex) {
+                        try {
+                            conn.rollback();
+                            stmt.execute("SET FOREIGN_KEY_CHECKS=1");
+                            conn.setAutoCommit(autoCommitOriginal);
+                        } catch (Exception ignored) {
+                        }
+                        throw ex;
+                    }
+                }
+            }
+
+            @Override
+            protected void process(java.util.List<String> chunks) {
+                lblEstado.setText(chunks.get(chunks.size() - 1));
+                barra.setValue(getProgress());
+            }
+
+            @Override
+            protected void done() {
+                dialogoProgreso.dispose();
+                try {
+                    int totalSentencias = get();
+                    javax.swing.JOptionPane.showMessageDialog(
+                            owner,
+                            "Base de datos restaurada (100%).\nSentencias ejecutadas: " + totalSentencias
+                                    + "\nArchivo: " + archivoSql.getAbsolutePath(),
+                            "Importación exitosa",
+                            javax.swing.JOptionPane.INFORMATION_MESSAGE
+                    );
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                    javax.swing.JOptionPane.showMessageDialog(
+                            owner,
+                            "Error al importar el respaldo:\n" + ex.getMessage(),
+                            "Error de importación",
+                            javax.swing.JOptionPane.ERROR_MESSAGE
+                    );
+                }
+            }
+        };
+
+        worker.addPropertyChangeListener(evt -> {
+            if ("progress".equals(evt.getPropertyName())) {
+                barra.setValue((Integer) evt.getNewValue());
+            }
+        });
+
+        worker.execute();
     }
 }
